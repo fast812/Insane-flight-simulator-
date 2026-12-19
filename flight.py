@@ -1,4 +1,4 @@
-from math import sin, cos, radians, tan, degrees, exp
+from math import sin, cos, radians, atan2, degrees, exp
 import json
 from pathlib import Path
 import pygame as pg
@@ -9,30 +9,59 @@ def clamp(x,a=-1,b=1):
 class Plane:
     x=0.; y=-920.; z=0.; heading=0.; pitch=0.; bank=0.
     speed=0.; vs=0.; throttle=0.; crashed=False; airborne=False
-    roll=elevator=rudder=0.
+    roll=elevator=rudder=trim=flap=flap_target=0.
+    time=wind=gust=vertical=alpha=0.
+    weather=1
+    rpm=720.
     status="READY"
+
     def step(self,dt,controls):
         if self.crashed: return
         r,e,y,t,brake=controls
+        self.time+=dt
+        u=self.time
+        self.wind=(0,1.2,4)[self.weather]
+        intensity=(0,.25,1)[self.weather]
+        self.gust=intensity*(sin(2.1*u)+.55*sin(4.7*u))
+        self.vertical=intensity*(1.6*sin(1.8*u)+.65*sin(5.7*u))
         self.throttle=t
+        self.rpm+=(720+1980*t-self.rpm)*(1-exp(-2.8*dt))
+        self.flap+=clamp(self.flap_target-self.flap,-10*dt,10*dt)
         for attr,target in zip(('roll','elevator','rudder'),(r,e,y)):
             v=getattr(self,attr)
-            setattr(self,attr,v+(target-v)*(1-exp(-5*dt)))
+            setattr(self,attr,v+(target-v)*(1-exp(-6*dt)))
+
+        # Longitudinal point mass, SI units. Horizontal airspeed and vertical ground speed.
         v=self.speed
-        ground=self.z<=0
-        authority=clamp(v/28,0,1)
-        self.bank=clamp(self.bank+dt*(55*self.roll*authority-self.bank*(5 if ground else .17)),-74,74)
-        self.pitch=clamp(self.pitch+dt*(29*self.elevator*authority-.85*self.pitch),0 if ground else -32,24)
+        ground=not self.airborne
+        air_up=self.vs-self.vertical if not ground else 0
+        gamma=atan2(air_up,max(v,1))
+        authority=clamp((v/30)**2,0,1)
+        self.bank=clamp(self.bank+dt*((52*self.roll*authority+3*self.gust if not ground else 0)
+                         -self.bank*(6 if ground else .32)),-78,78)
+        self.pitch=clamp(self.pitch+dt*((24*self.elevator+self.trim)*authority
+                         -self.pitch-1.3*max(0,self.alpha-15)),0 if ground else -32,26)
+        self.alpha=self.pitch-degrees(gamma)
+        # Wing area 16.2 m², mass 1030 kg. Lift falls beyond the critical angle.
+        q=.5*1.225*exp(-self.z/8500)*(v*v+air_up*air_up)*16.2/1030
+        cl=clamp(.49+.092*self.alpha+.018*self.flap,-1.15,1.65+.015*self.flap)
+        cl*=max(.32,1-.065*max(0,abs(self.alpha)-15))
+        lift=q*cl
+        drag=q*(.035+.055*cl*cl+.000085*self.flap**2+.01*max(0,abs(self.alpha)-15))
+        thrust=3.65*(self.rpm-720)/1980/(1+(v/56)**2)
+        bank=radians(self.bank)
+        up=lift*cos(bank)
+        az=up*cos(gamma)-drag*sin(gamma)+thrust*sin(radians(self.pitch))-9.81
+        ax=thrust*cos(radians(self.pitch))-drag*cos(gamma)-up*sin(gamma)
+        if ground:
+            ax-=.32+6*brake
+            if self.pitch<2: az=min(0,az)
+        self.vs+=az*dt
+        self.speed=clamp(v+dt*ax,0,105)
         self.heading=(self.heading+dt*(self.rudder*(22 if ground else 8)*clamp(v/7,0,1)
-                       +degrees(9.81*tan(radians(self.bank))/max(19,v))))%360
-        # Simplified lift response, tuned for a 27 m/s rotation.
-        stall=clamp((v-29)*.65,-15,1.5)
-        target=v*sin(radians(self.pitch))*.81+stall+4*(cos(radians(self.bank))-1)
-        if ground and (v<26 or self.pitch<3): target=min(0,target)
-        self.vs+=(target-self.vs)*(1-exp(-2*dt))
-        drag=.00083*v*v+(.34 if ground else .18)
-        self.speed=clamp(v+dt*(3.6*t-drag-9.81*self.vs/max(20,v)-(6 if brake and ground else 0)),0,108)
-        self.x+=v*sin(radians(self.heading))*dt
+                        +degrees(lift*sin(bank)/max(19,v))))%360
+        drift=0 if ground else (self.wind+self.gust)*clamp(self.z/8,0,1)
+        self.x+=(v*sin(radians(self.heading))+drift)*dt
         self.y+=v*cos(radians(self.heading))*dt
         self.z+=self.vs*dt
         if self.z<=0:
@@ -43,12 +72,12 @@ class Plane:
                 self.status='CRASH'
                 return
             if self.airborne: self.status='LANDED'
-            elif self.status!='LANDED': self.status='ROTATE' if v>=26 else 'READY'
+            elif self.status!='LANDED': self.status='ROTATE' if v>=28 else 'READY'
             self.vs=0
             self.airborne=False
         else:
             self.airborne=True
-            self.status='STALL' if v<24 else 'FLIGHT'
+            self.status='STALL' if self.alpha>15 or v<22 else 'FLIGHT'
 
 class Input:
     prompts=['중립 위치에서 Enter','스틱을 오른쪽 끝으로 밀고 Enter','스틱을 끝까지 당기고 Enter',
@@ -57,6 +86,7 @@ class Input:
         pg.display.init()
         pg.joystick.init()
         self.devices={}
+        self.keyboard_only=False
         self.joy=None
         self.phase=-1
         self.path=Path('hotas.json')
@@ -82,7 +112,10 @@ class Input:
             except (OSError,ValueError,KeyError): pass
 
     def poll(self):
+        pressed=[]
         for event in pg.event.get():
+            if event.type==pg.JOYBUTTONDOWN and self.profile and event.instance_id==self.joy.get_instance_id():
+                pressed.append(event.button)
             if event.type==pg.JOYDEVICEADDED: self.add(event.device_index)
             if event.type==pg.JOYDEVICEREMOVED:
                 j=self.devices.pop(event.instance_id,None)
@@ -90,6 +123,8 @@ class Input:
                     self.joy=self.profile=None
                     self.phase=-1
                     self.sync=False
+
+        return pressed
 
     def axes(self):
         return [self.joy.get_axis(i) for i in range(self.joy.get_numaxes())]
@@ -127,10 +162,10 @@ class Input:
         e=key('arrow_down')-key('arrow_up')
         y=key('d')-key('a')
         brake=key('space')
-        if self.profile:
+        if self.profile and not self.keyboard_only:
             raw=self.axes()
             vals=[(raw[i]-lo)/(hi-lo) for i,(lo,hi) in self.profile['axes']]
-            def dead(v): return clamp((v-clamp(v,-.06,.06))/.94)
+            def dead(v): return clamp((v-clamp(v,-.11,.11))/.89)
             r,e,y=[k or dead(v) for k,v in zip((r,e,y),vals)]
             if self.joy.get_numbuttons(): brake |= self.joy.get_button(0)
             if abs(vals[3]-t)<.05: self.sync=True

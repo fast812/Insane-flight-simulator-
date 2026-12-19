@@ -124,3 +124,33 @@ def clouds(root):
                 m.face('fff9e9',ring[k-1],ring[k],(a,b,z+r*.65))
                 m.face('e4f0f5',ring[k-1],ring[k],(a,b,z-r*.13))
     m.build(root)
+
+def moving_parts(model):
+    m=Mesh()
+    for k in (-1,1):
+        m.box(0,0,k*.57-.48,.15,.07,.96,'242936')
+        m.box(0,0,k*.98-.06,.16,.08,.12,'f9b643')
+    prop=m.build(model)
+    prop.setPos(0,2.53,-.08)
+    m=Mesh()
+    for k in (-1,1):
+        m.box(k*2.05,-.18,0,2.65,.36,.08,'d8e3eb','b93a29')
+    flaps=m.build(model)
+    flaps.setPos(0,-.65,.91)
+    return prop,flaps
+
+def gate(root,data):
+    x,y,z,r=data
+    m=Mesh()
+    for k in (-1,1):
+        for j in range(12):
+            h=(z+12)/12
+            m.box(k*(r+12),0,j*h-z,6,6,h,'fff3df' if j%2 else 'ed4732')
+    for i in range(64):
+        a,b=i*pi/32,(i+1)*pi/32
+        def pt(u,d,offset=0): return (d*cos(u),offset,d*sin(u))
+        m.face('ffb512' if i%8 else 'fffad2',pt(a,r),pt(a,r+2.2),pt(b,r+2.2),pt(b,r))
+        m.face('e86412',pt(a,r),pt(b,r),pt(b,r,1),pt(a,r,1))
+    obj=m.build(root)
+    obj.setPos(x,y,z)
+    return obj
