@@ -1,48 +1,62 @@
-from math import hypot
+from math import sin, radians
 from flight import Plane
 
-# x, y, centre altitude, inner radius (metres)
-GATES=[(0,-620,65,32),(10,-300,68,30),(-35,40,80,29),
-       (-92,400,72,28),(-66,750,58,27),(10,1100,72,26),
-       (42,1470,90,25),(0,1840,70,24)]
+# Along-track centre, left/right limits and vertical extent of each solid obstacle.
+WIDTH=82
+LOW,HIGH=22,98
+BLOCKS=[
+    (-680,-13,82,0,115), (-440,-82,-8,0,115),
+    (-220,-82,82,0,63), (5,13,82,0,115),
+    (225,-82,82,57,115), (445,-82,-9,0,115),
+    (650,-14,25,0,115), (860,-82,82,0,67),
+    (1060,-82,7,0,115), (1260,-82,82,62,115),
+    (1460,-9,82,0,115), (1660,-82,82,0,65),
+    (1860,-82,-10,0,115), (2060,-18,22,0,115),
+    (2260,-82,82,54,115), (2460,0,82,0,115)]
+DEPTH=10
+
+def hint(block):
+    _,left,right,bottom,top=block
+    if bottom: return '아래로'
+    if top<HIGH: return '위로'
+    if left==-WIDTH: return '오른쪽'
+    if right==WIDTH: return '왼쪽'
+    return '좌우 선택'
 
 class Course:
     def __init__(self):
-        self.index=self.score=self.combo=self.hits=0
-        self.message=''
-        self.until=0
+        self.index=self.score=0
+        self.reason=''
 
     def start(self):
         p=Plane()
         p.speed=45
-        p.z=63.6
+        p.z=58
         p.throttle=.415
         p.rpm=720+1980*p.throttle
         p.airborne=True
+        p.gear=p.gear_target=0.
+        p.weather=2
         p.status='FLIGHT'
         return p
 
     def update(self,p,old):
-        if p.crashed or self.index==len(GATES): return
-        x,y,z,r=GATES[self.index]
-        if not old[1]<y<=p.y: return
-        # Interpolate the plane crossing, including clearance for the wings.
-        f=(y-old[1])/(p.y-old[1])
-        dx=old[0]+f*(p.x-old[0])-x
-        height=old[2]+f*(p.z-old[2])+1.4
-        d=hypot(dx,height-z)
-        if abs(abs(dx)-r-12)<9 and height<z+14 or r-5.8<d<r+8:
+        if p.crashed or self.index==len(BLOCKS): return
+        y,left,right,low,high=BLOCKS[self.index]
+        # Conservative swept airframe bounds for the 120 Hz physics step.
+        dz=max(2,1+5.8*abs(sin(radians(p.bank))))
+        bottom=min(old[2],p.z)+1.4-dz
+        top=max(old[2],p.z)+1.4+dz
+        xmin=min(old[0],p.x)-5.8
+        xmax=max(old[0],p.x)+5.8
+        if xmin<-WIDTH or xmax>WIDTH or bottom<LOW or top>HIGH or p.y<old[1]:
+            self.reason='비행 구역 이탈'
+        elif (old[1]-4.6<=y+DEPTH and p.y+2.7>=y-DEPTH and
+              xmax>=left and xmin<=right and bottom<=high and top>=low):
+            self.reason='장애물 충돌'
+        elif p.y-4.6>y+DEPTH:
+            self.index+=1
+            self.score+=100+round(min(p.speed,60))
+        if self.reason:
             p.crashed=True
             p.status='CRASH'
-            return
-        if d<=r-5.8:
-            self.combo+=1
-            self.hits+=1
-            points=100+round(100*(1-d/(r-5.8)))+25*(self.combo-1)
-            self.score+=points
-            self.message=f'+{points}   /   {self.combo} 연속 통과'
-        else:
-            self.combo=0
-            self.message='통과 실패'
-        self.index+=1
-        self.until=p.time+2

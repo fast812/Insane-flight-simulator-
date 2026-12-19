@@ -12,7 +12,14 @@ class Plane:
     roll=elevator=rudder=trim=flap=flap_target=0.
     time=wind=gust=vertical=alpha=0.
     weather=1
+    gear=gear_target=1.
     rpm=720.
+
+    def toggle_gear(self):
+        if self.airborne and not self.crashed:
+            self.gear_target=1-self.gear_target
+            return True
+        return False
     status="READY"
 
     def step(self,dt,controls):
@@ -26,6 +33,8 @@ class Plane:
         self.vertical=intensity*(1.6*sin(1.8*u)+.65*sin(5.7*u))
         self.throttle=t
         self.rpm+=(720+1980*t-self.rpm)*(1-exp(-2.8*dt))
+        self.gear+=clamp(self.gear_target-self.gear,-dt/3,dt/3)
+        if abs(self.gear_target-self.gear)<1e-6: self.gear=self.gear_target
         self.flap+=clamp(self.flap_target-self.flap,-10*dt,10*dt)
         for attr,target in zip(('roll','elevator','rudder'),(r,e,y)):
             v=getattr(self,attr)
@@ -47,7 +56,7 @@ class Plane:
         cl=clamp(.49+.092*self.alpha+.018*self.flap,-1.15,1.65+.015*self.flap)
         cl*=max(.32,1-.065*max(0,abs(self.alpha)-15))
         lift=q*cl
-        drag=q*(.035+.055*cl*cl+.000085*self.flap**2+.01*max(0,abs(self.alpha)-15))
+        drag=q*(.035+.014*self.gear+.055*cl*cl+.000085*self.flap**2+.01*max(0,abs(self.alpha)-15))
         thrust=3.65*(self.rpm-720)/1980/(1+(v/56)**2)
         bank=radians(self.bank)
         up=lift*cos(bank)
@@ -66,7 +75,7 @@ class Plane:
         self.z+=self.vs*dt
         if self.z<=0:
             self.z=0
-            if abs(self.x)>32 or abs(self.y)>1060 or (self.airborne and
+            if self.gear<1 or abs(self.x)>32 or abs(self.y)>1060 or (self.airborne and
                 (self.vs < -3.6 or abs(self.bank)>12 or self.pitch < -7 or v>45)):
                 self.crashed=True
                 self.status='CRASH'

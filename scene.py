@@ -89,12 +89,8 @@ def aircraft(root):
         m.box(k*4.99,.15,1.045,.12,1.62,0,red)
         m.box(k*1.83,-3.9,.45,.34,1,0,red)
         m.face(shade,(k*.45,0,-.44),(k*.45,.1,-.58),(k*3.9,.1,.94),(k*3.8,0,.94))
-        m.box(k*1,-.48,-1.14,.09,.12,.98,shade)
-        m.box(k*1,-.48,-1.39,.24,.53,.52,'26303b')
         m.face(red,(k*.055,-4.55,.35),(k*.055,-4.55,2.08),(k*.055,-4.06,2.08),(k*.055,-2.82,.35))
     m.box(0,-4.54,.35,.12,.06,1.73,red)
-    m.box(0,1.7,-1.15,.1,.1,.85,shade)
-    m.box(0,1.7,-1.39,.18,.46,.46,'26303b')
     return m.build(root)
 
 def sky(camera):
@@ -139,18 +135,52 @@ def moving_parts(model):
     flaps.setPos(0,-.65,.91)
     return prop,flaps
 
-def gate(root,data):
-    x,y,z,r=data
+def landing_gear(model):
+    parts=[]
+    for x,y in [(-1,-.48),(1,-.48),(0,1.7)]:
+        m=Mesh()
+        m.box(0,0,-.94,.095,.11,.94,'abb9c5')
+        for side in (-1,1):
+            for i in range(16):
+                def rim(j,r,w): return (side*w,r*sin(j*pi/8),-.93+r*cos(j*pi/8))
+                m.face('1b202a',rim(i,.26,.12),rim(i+1,.26,.12),rim(i+1,.26,0),rim(i,.26,0))
+                m.face('272f39',rim(i,.26,.12),rim(i+1,.26,.12),rim(i+1,.11,.12),rim(i,.11,.12))
+                m.face('a4bac4',rim(i,.11,.12),rim(i+1,.11,.12),rim(0,0,.12))
+        part=m.build(model)
+        part.setPos(x,y,-.2)
+        parts.append(part)
+    return parts
+
+def industrial_course(root):
+    from course import BLOCKS,WIDTH,LOW,HIGH,DEPTH
     m=Mesh()
-    for k in (-1,1):
-        for j in range(12):
-            h=(z+12)/12
-            m.box(k*(r+12),0,j*h-z,6,6,h,'fff3df' if j%2 else 'ed4732')
-    for i in range(64):
-        a,b=i*pi/32,(i+1)*pi/32
-        def pt(u,d,offset=0): return (d*cos(u),offset,d*sin(u))
-        m.face('ffb512' if i%8 else 'fffad2',pt(a,r),pt(a,r+2.2),pt(b,r+2.2),pt(b,r))
-        m.face('e86412',pt(a,r),pt(b,r),pt(b,r,1),pt(a,r,1))
-    obj=m.build(root)
-    obj.setPos(x,y,z)
-    return obj
+    for sign in (-1,1):
+        x=sign*(WIDTH+3)
+        for y in range(-900,2600,100):
+            m.box(x,y,0,6,99,110,'445567','35475a')
+            for z in (LOW,HIGH):
+                m.box(x,y,z,6.4,99,1.2,'76f2de')
+            m.box(x,y,0,6.6,4,110,'62778b')
+    for y,a,b,lo,hi in BLOCKS:
+        w=b-a
+        x=(a+b)/2
+        m.box(x,y,lo,w,2*DEPTH,hi-lo,'8296a5','29394d')
+        for z in range(lo+3,hi-1,8):
+            m.box(x,y-DEPTH-.1,z,w-.5,.2,1,'586c7f')
+        # Paint high-contrast directional chevrons directly on the impact face.
+        face=y-DEPTH-.45
+        for sign in ([-1,1] if w<50 else [1 if a==-WIDTH else -1]):
+            for j in range(3):
+                for side in (-1,1):
+                    def point(u,v):
+                        if lo or hi<HIGH:
+                            return (x+v,face,(lo+10+6*j if lo else hi-10-6*j)+(-u if lo else u))
+                        return (x+sign*(u+6*j-6),face,60+v)
+                    m.face('ffce47',point(0,0),point(3,0),point(-3,side*8),point(-6,side*8))
+        for edge in (a+1.5,b-1.5):
+            m.box(edge,y,lo,3,2*DEPTH+.6,hi-lo,'ff5929')
+            for z in range(lo+2,hi-3,9):
+                m.box(edge,y, z,3.1,2*DEPTH+.9,3,'fff1cc')
+        for z in (lo,hi-2):
+            m.box(x,y,z,w,2*DEPTH+1,2,'ffb12a')
+    return m.build(root)

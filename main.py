@@ -2,14 +2,14 @@ import os,sys
 os.environ['SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS']='1'
 os.environ['PYGAME_HIDE_SUPPORT_PROMPT']='1'
 from scene import *
-from course import Course,GATES
+from course import Course,BLOCKS,hint
 from engine import Engine
 from flight import Plane,Input,pg
 from direct.showbase.ShowBase import ShowBase
-loadPrcFileData('', '''window-title Skybound | Coastal Field 0.2
+loadPrcFileData('', '''window-title Skybound | Coastal Field 0.3
 win-size 1280 800
 sync-video true
-audio-library-name null
+audio-library-name p3openal_audio
 framebuffer-multisample 1
 multisamples 2
 ''')
@@ -33,8 +33,9 @@ class Game(ShowBase):
         shadow.box(0,0,.001,1,6,0,'303746')
         self.shadow=shadow.build(self.render)
         self.prop,self.flaps=moving_parts(self.model)
-        self.gates=[gate(self.render,data) for data in GATES]
-        self.engine=Engine()
+        self.track=industrial_course(self.render)
+        self.wheels=landing_gear(self.model)
+        self.engine=Engine(self.loader)
         self.race=self.side=False
         self.weather=1
         self.controls=Input()
@@ -42,10 +43,11 @@ class Game(ShowBase):
         for k,fn in [('escape',self.userExit),('r',self.reset),('p',self.pause),
                      ('f2',self.setup_stick),('enter',self.controls.record)]:
             self.accept(k,fn)
-        for key in 'gfvmbctk':
+        for key in 'ghfvmbctk':
             self.accept(key,self.action,[key])
         pg.font.init()
-        self.fonts={n:pg.font.Font('C:/Windows/Fonts/malgunbd.ttf',n) for n in (15,18,24,32)}
+        font=pg.font.match_font('malgungothic',bold=True) or pg.font.match_font('segoeui')
+        self.fonts={n:pg.font.Font(font,n) for n in (15,18,24,32)}
         self.surface=pg.Surface((1280,800),pg.SRCALPHA)
         self.texture=Texture()
         self.texture.setup2dTexture(1280,800,Texture.TUnsignedByte,Texture.FRgba8)
@@ -65,12 +67,13 @@ class Game(ShowBase):
         if key=='g':
             self.race=not self.race
             self.reset()
+        if key=='h': self.p.toggle_gear()
         if key=='k':
             self.controls.keyboard_only=not self.controls.keyboard_only
             self.controls.sync=False
         if key=='m': self.engine.muted=not self.engine.muted
         if key=='c': self.side=not self.side
-        if key=='b':
+        if key=='b' and not self.race:
             self.weather=(self.weather+1)%3
             self.p.weather=self.weather
         if key=='t': self.p.trim=0
@@ -80,11 +83,10 @@ class Game(ShowBase):
     def reset(self):
         self.course=Course()
         self.p=self.course.start() if self.race else Plane()
-        self.p.weather=self.weather
+        if not self.race: self.p.weather=self.weather
         self.side=False
         self.angle=0
-        for obj in self.gates:
-            obj.show() if self.race else obj.hide()
+        self.track.show() if self.race else self.track.hide()
         self.paused=False
         self.controls.sync=False
         self.acc=0
@@ -96,9 +98,9 @@ class Game(ShowBase):
         dt=min(.1,globalClock.getDt())
         p,c=self.p,self.controls
         for button in c.poll():
-            if not c.keyboard_only and button in (1,2): self.action('f' if button==1 else 'v')
+            if not c.keyboard_only and button in (1,2,5): self.action({1:'f',2:'v',5:'h'}[button])
         self.notice-=dt
-        finished=self.race and self.course.index==len(GATES)
+        finished=self.race and self.course.index==len(BLOCKS)
         if not finished and not self.paused and c.phase<0:
             self.acc+=dt
             while self.acc>=1/120:
@@ -110,13 +112,14 @@ class Game(ShowBase):
                 p.step(1/120,c.read(self.key,p.throttle,1/120))
                 if not p.crashed: self.angle=(self.angle+p.rpm*6/120)%360
                 if self.race:
-                    i=self.course.index
                     self.course.update(p,old)
-                    if i!=self.course.index:
-                        self.gates[i].hide()
-                        if self.course.index==len(GATES): break
+                    if self.course.index==len(BLOCKS) or p.crashed: break
                 self.acc-=1/120
-        self.engine.update(p.rpm,finished or self.paused or p.crashed or c.phase>=0)
+        self.engine.update(p,finished or self.paused or p.crashed or c.phase>=0,self.side)
+        for i,part in enumerate(self.wheels):
+            if i<2: part.setR((1-2*i)*(1-p.gear)*90)
+            else: part.setP((1-p.gear)*-90)
+            part.show() if p.gear else part.hide()
         self.prop.setR(self.angle)
         self.flaps.setP(p.flap)
         self.model.setPosHpr(p.x,p.y,p.z+1.4,-p.heading,p.pitch,p.bank)
@@ -144,41 +147,47 @@ class Game(ShowBase):
             img=self.fonts[n].render(msg,True,col)
             s.blit(img,img.get_rect(**{align:(x,y)}))
         panel(24,24,278,74)
-        label(43,47,'SKYBOUND   /   02',18,mint,'midleft')
-        label(43,76,f'링 {self.course.hits}/8    ·    {self.course.score} 점' if self.race else '해안 비행장   ·   G 링 도전',18,'white','midleft')
+        label(43,47,'SKYBOUND   /   03',18,mint,'midleft')
+        label(43,76,f'HARD   {self.course.index}/16    ·    {self.course.score} 점' if self.race else '해안 비행장   ·   G 장애물 회피',18,'white','midleft')
         panel(520,24,240,58)
         label(640,52,f'HDG   {round(p.heading)%360:03}°',24)
         panel(981,24,275,74)
         mode='K  ·  키보드 전용' if c.keyboard_only else 'K  ·  HOTAS 연결됨' if c.profile else 'HOTAS  ·  F2 설정 필요' if c.joy else '키보드 조종'
         label(1118,46,mode,18,mint)
         label(1118,75,f'{globalClock.getAverageFrameRate():.0f} FPS    /    P 일시정지    R 재시작',15)
-        panel(24,108,278,98)
+        panel(24,108,278,127)
         sound='OFF' if self.engine.muted or not self.engine.voices else 'ON'
         label(40,128,f'{p.rpm:.0f} RPM     M 소리 {sound}   C 시점',15,'white','midleft')
         label(40,156,f'플랩 {p.flap:.0f}°   트림 {p.trim:+.1f}°   받음각 {p.alpha:.0f}°',15,mint,'midleft')
         weather=['무풍','약풍','강풍'][p.weather]
-        label(40,184,f'B {weather}   동쪽 {(p.wind+p.gust)*1.944:.1f} kt   상하풍 {p.vertical:+.1f} m/s',15,'white','midleft')
+        label(40,184,f'{weather}   동쪽 {(p.wind+p.gust)*1.944:.1f} kt   상하풍 {p.vertical:+.1f} m/s',15,'white','midleft')
+        gear='내림' if p.gear==1 else '접힘' if not p.gear else f'작동 중 {p.gear:.0%}'
+        label(40,212,f'H 기어 {gear}    F/V 플랩 목표 {p.flap_target}°',15,mint if p.gear==1 else '#ffcf80','midleft')
         if self.race:
             q=self.course
-            panel(360,98,560,45)
-            if q.index==len(GATES):
-                info=f'완주   {q.hits}/8   ·   {q.score} 점    R 다시 도전    G 자유비행'
+            panel(360,98,560,68)
+            if q.index==len(BLOCKS):
+                info=f'완주   {q.score} 점    R 다시 도전    G 자유비행'
+                detail=f'{p.time:.1f}초   ·   장애물 16개 회피 성공'
             else:
-                x,y,z,_=GATES[q.index]
-                info=f'목표 {q.index+1}/8    전방 {y-p.y:.0f} m    좌우 {x-p.x:+.0f} m    높이 차 {z-p.z-1.4:+.0f} m'
-            label(640,120,info,18,'#ffda91')
-            if p.time<q.until:
-                panel(520,152,240,42)
-                label(640,173,q.message,18,mint)
+                block=BLOCKS[q.index]
+                info=f'{q.index+1:02}/16    {max(0,block[0]-p.y-10):.0f} m    {hint(block)} 회피'
+                following=hint(BLOCKS[q.index+1]) if q.index+1<len(BLOCKS) else '결승'
+                detail=f'다음  {following}     /     고도 제한 22–98 m    현재 {p.z+1.4:.0f} m'
+            label(640,119,info,18,'#ffda91')
+            label(640,146,detail,15)
         panel(24,658,1232,118)
         for i,(name,val,unit) in enumerate([('속도',p.speed*1.944,'kt'),('고도 AGL',p.z*3.281,'ft'),('상승률',p.vs*196.85,'ft/min'),('출력',p.throttle*100,'%'),('피치',p.pitch,'°'),('뱅크',p.bank,'°')]):
             x=127+205*i
             label(x,678,name+'   '+unit,15,mint)
             label(x,712,f'{val:.0f}',32)
-        label(640,753,'W/S 출력   방향키 조종   A/D 러더   Space 제동   F/V 플랩   PgUp/Dn 트림   T 초기화   G 모드   F2 HOTAS   Esc 종료',18)
+        label(640,753,'W/S 출력   방향키 조종   A/D 러더   Space 제동   F/V 플랩   PgUp/Dn 트림   H 기어   G 모드   F2 HOTAS   Esc 종료',18)
         msg={'READY':'W로 출력 증가  ·  61 kt에서 ↓로 기수 올리기','ROTATE':'↓ 를 눌러 기수를 12°까지 올리세요','STALL':'실속 위험  ·  기수를 낮추고 출력 증가','CRASH':'충돌  ·  R로 재시작','LANDED':'착륙  ·  S로 출력 감소 후 Space로 제동','FLIGHT':''}[p.status]
         if not c.keyboard_only and c.profile and not c.sync and not p.crashed: msg=f'스로틀을 현재 출력 {p.throttle:.0%}에 맞춰 연결하세요'
-        if self.race and self.course.index==len(GATES): msg=''
+        if self.race and self.course.index==len(BLOCKS): msg=''
+        if p.airborne and p.z<18 and p.vs<0 and p.gear<1 and not p.crashed:
+            msg='착륙 전 기어를 완전히 내리세요  ·  H'
+        if self.course.reason: msg=self.course.reason+'  ·  R 재도전'
         if self.notice>0: msg='HOTAS One을 PC 모드로 연결한 후 F2를 누르세요'
         if self.paused: msg='일시정지  ·  P로 계속'
         if msg:
