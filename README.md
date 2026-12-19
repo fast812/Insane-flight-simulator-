@@ -4,7 +4,15 @@
 
 ![고난도 회피 비행](preview.png)
 
-### Windows에서 처음 실행하기
+### Windows 64비트용 단일 실행 파일
+
+**[Skybound V0.3 EXE 다운로드](https://github.com/parkwb0329-cmyk/Insane-flight-simulator-/raw/refs/heads/main/downloads/Skybound-v0.3-win64.exe)** · [SHA-256](downloads/SHA256SUMS.txt)
+
+EXE 하나만 내려받아 실행하세요. Python, Fly.bat, 별도 음원 설치가 필요 없습니다. 첫 화면까지 몇 초 걸릴 수 있습니다. 조이스틱 보정값은 `%LOCALAPPDATA%\Skybound\hotas.json`에 저장됩니다.
+
+이 빌드에는 게시자 코드 서명이 없습니다. Windows Smart App Control이 차단할 수 있습니다. 차단되면 보안 설정을 유지하고 차단된 파일명과 메시지를 확인하세요. [Microsoft 안내](https://support.microsoft.com/en-gb/windows/security/threat-malware-protection/smart-app-control-frequently-asked-questions)
+
+### 소스 코드로 실행하기
 
 1. GitHub에서 **Code → Download ZIP**을 선택하고 쓰기 가능한 폴더에 **모두 압축 풀기**를 실행합니다.
 2. Python이 없다면 [Python 3.14 64비트](https://www.python.org/downloads/windows/)를 설치합니다. 설치 화면에 Add python.exe to PATH가 보이면 선택하세요.
@@ -44,6 +52,16 @@ USB 연결 전에 PC 모드로 설정하세요. F2를 누르고 중립, 오른�
 K로 키보드 전용 모드를 켜거나 해제합니다. SDL 버튼 번호를 1부터 셀 때 2/3은 플랩 전개/회수, 4/5는 트림 올림/내림, 6은 랜딩기어입니다. 드라이버에 따라 실물 버튼 표기와 다를 수 있습니다.
 
 ## 개발
+
+Windows x64, Python 3.14 환경에서 소스용 의존성을 설치한 다음 아래 명령으로 EXE를 다시 만들 수 있습니다.
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install PyInstaller==6.22.3
+.\.venv\Scripts\python.exe build_windows.py
+.\dist\Skybound-v0.3-win64.exe --self-test
+```
+
+배포판에는 Python 3.14.2, Panda3D 1.10.16, pygame-ce 2.5.8이 포함됩니다. [pygame-ce 소스 및 라이선스](https://github.com/pygame-community/pygame-ce/tree/2.5.8)
 
 checks.py는 이착륙과 기어, 입력, 충돌, 강풍에서의 자동 회피 비행을 검사합니다. preview.py는 회피 코스에서 FPS를 측정하고 화면을 저장합니다.
 sounds 폴더에는 make_sounds.py로 만든 배기음, 프로펠러, 기류, 밸브 음원이 들어 있습니다. OpenAL에서 RPM, 출력, 속도, 플랩과 기어 상태에 맞춰 재생합니다. 실제 항공기 녹음이 아닌 합성음입니다.

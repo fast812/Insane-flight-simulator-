@@ -1,4 +1,11 @@
 import os,sys
+from pathlib import Path
+
+if getattr(sys,'frozen',False):
+    os.chdir(sys._MEIPASS)
+    os.environ['PANDA_PRC_DIR']=str(Path(sys._MEIPASS)/'panda3d'/'etc')
+    if sys.stdout is None: sys.stdout=open(os.devnull,'w')
+    if sys.stderr is None: sys.stderr=open(os.devnull,'w')
 os.environ['SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS']='1'
 os.environ['PYGAME_HIDE_SUPPORT_PROMPT']='1'
 from scene import *
@@ -204,4 +211,15 @@ class Game(ShowBase):
 
 if __name__=='__main__':
     game=Game()
-    game.run()
+    if '--self-test' in sys.argv:
+        game.action('k')
+        game.action('g')
+        for _ in range(30): game.taskMgr.step()
+        game.action('h')
+        game.action('f')
+        for _ in range(10): game.taskMgr.step()
+        assert game.p.gear>0 and game.p.flap>0
+        print('Graphics:',game.win.getGsg().getDriverRenderer(),'Audio:',game.engine.playing())
+        game.destroy()
+    else:
+        game.run()

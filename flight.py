@@ -1,3 +1,4 @@
+import os,sys
 from math import sin, cos, radians, atan2, degrees, exp
 import json
 from pathlib import Path
@@ -99,6 +100,10 @@ class Input:
         self.joy=None
         self.phase=-1
         self.path=Path('hotas.json')
+        if getattr(sys,'frozen',False):
+            folder=Path(os.environ.get('LOCALAPPDATA',Path.home()))/'Skybound'
+            folder.mkdir(parents=True,exist_ok=True)
+            self.path=folder/'hotas.json'
         self.profile=None
         self.sync=False
         self.trigger=False
