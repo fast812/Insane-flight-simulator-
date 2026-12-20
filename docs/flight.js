@@ -1,5 +1,6 @@
 import {BLOCKS,MOTION,ROWS,FLEET} from './data.js'
 import {Quaternion,Euler,Vector3} from './three.module.min.js'
+import {hull,clearance} from './hull.js'
 export const rad=Math.PI/180, clamp=(v,a=0,b=1)=>Math.min(b,Math.max(a,v))
 const {sin,cos,abs,max,min,exp}=Math
 export function river(y){
@@ -12,6 +13,7 @@ export const ceiling=150, grace=2
 export class Flight{
   constructor(mode=0,kind=0){
     this.mode=mode;this.kind=kind;this.stats=FLEET[kind]
+    this.body=hull(kind,this.stats[4])
     this.x=0;this.y=-920;this.z=mode===2?48:mode?58:0
     this.air=!!mode;this.v=mode?45:0;this.vs=this.h=this.pitch=this.bank=this.t=0
     this.gear=this.targetGear=mode?0:1;this.flap=this.targetFlap=this.trim=0
@@ -119,26 +121,38 @@ export class Flight{
     if(this.mode&&!this.done)this.check(old,dt)
   }
   check(old,dt){
-    const span=5.8*this.stats[4],w=this.acro?max(1.45,span*abs(cos(this.bank*rad))):span
-    const h=max(2,1+span*abs(sin(this.bank*rad))),z=this.z+1.4
+    const z=this.z+1.4
+    this.body.pose(this.pitch*rad,this.h*rad,this.bank*rad)
     const [cx,width]=this.mode===2?river(this.y):[0,this.mode===1?68:80]
+    let bottom=Infinity,back=0,front=0
+    for(const {world:[o,a,b,f]} of this.body.parts){
+      bottom=min(bottom,z+o.y-abs(a.y)-abs(b.y)-abs(f.y))
+      const depth=abs(a.z)+abs(b.z)+abs(f.z)
+      back=max(back,o.z+depth);front=max(front,depth-o.z)
+      if(abs(this.x-cx)<width-11)continue
+      for(let i=0;i<8;i++){
+        const u=i&1?1:-1,v=i&2?1:-1,t=i&4?1:-1
+        const x=this.x+o.x+u*a.x+v*b.x+t*f.x
+        const y=this.y-o.z-u*a.z-v*b.z-t*f.z
+        const [center,limit]=this.mode===2?river(y):[cx,width]
+        if(abs(x-center)>limit){this.done=x<center?'왼쪽 벽 충돌':'오른쪽 벽 충돌';return}
+      }
+    }
     this.over=this.z>ceiling?this.over+dt:0
     if(this.t>this.time)this.done='시간 초과'
-    else if(z-h<=(this.mode===1?0:8))this.done=this.mode===1?'지면 충돌':'수면 충돌'
-    else if(abs(this.x-cx)+w>width)this.done=this.x<cx?'왼쪽 벽 충돌':'오른쪽 벽 충돌'
+    else if(bottom<=(this.mode===1?0:8))this.done=this.mode===1?'지면 충돌':'수면 충돌'
     else if(old>this.y)this.done='역방향 비행'
     else if(this.over>=grace-1e-9)this.done='고도 제한 초과'
     if(this.done)return
     const {y,boxes}=this.obstacle(this.i)
     for(let [x,_,alt,a,d,b,angle] of boxes){
-      if(this.y+2.7<y-d||this.y-4.6>y+d)continue
-      const c=cos(angle),s=sin(angle),u=this.x-x,v=z-alt
-      const gap=max(abs(u*c-v*s)-a-abs(c)*w-abs(s)*h,abs(u*s+v*c)-b-abs(s)*w-abs(c)*h,abs(u)-w-a*abs(c)-b*abs(s),abs(v)-h-a*abs(s)-b*abs(c))
+      if(this.y+front<y-d||this.y-back>y+d)continue
+      const gap=clearance(this.body.parts,this.x-x,z-alt,y-this.y,a,b,d,angle)
       if(gap<=0){this.done='장애물 충돌';return}
       this.gap=min(this.gap,gap);this.inverted||=abs(this.bank)>150
     }
-    if(this.mode===2&&z-h<11&&this.v>30)this.score+=50*dt
-    if(this.y>y+Math.max(...boxes.map(b=>b[4]))+4.6){
+    if(this.mode===2&&bottom<11&&this.v>30)this.score+=50*dt
+    if(this.y>y+Math.max(...boxes.map(b=>b[4]))+back){
       const bonus=this.gap<1?500:this.gap<2?300:this.gap<5?100:0
       this.combo=bonus?min(5,this.combo+1):0
       const earned=(this.mode===1?100:150)+Math.round(min(this.v,65))+bonus*this.combo+(this.inverted?1000:0)

@@ -1,6 +1,6 @@
 import {FLEET,ROWS,BLOCKS} from './data.js'
-import {Flight,modes,clamp,rad,ceiling,grace} from './flight.js?v=2'
-import {resize,draw} from './scene.js?v=2'
+import {Flight,modes,clamp,rad,ceiling,grace} from './flight.js?v=3'
+import {resize,draw} from './scene.js?v=3'
 const $=id=>document.getElementById(id)
 const keys=new Set(),down=k=>Number(keys.has(k))
 const names=['경비행기','곡예기','레이싱 프로펠러기','소형 제트기','고출력 제트기']

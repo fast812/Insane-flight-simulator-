@@ -1,5 +1,5 @@
 import * as T from './three.module.min.js'
-import {river,rad,clamp,ceiling} from './flight.js?v=2'
+import {river,rad,clamp,ceiling} from './flight.js?v=3'
 import {FLEET} from './data.js'
 const {sin,cos,PI}=Math
 const scene=new T.Scene(),cam=new T.PerspectiveCamera(56,1,.08,14000)
@@ -154,7 +154,7 @@ function walls(mode,j){
         for(let h of [1,ceiling])box(g,cx,h,-y-8.5,.5,1,17,0x64efdc)
       }else{
         for(let l=0;l<8;l++){
-          const inset=19+random()*3
+          const inset=19*Math.hypot(17,dx)/17
           const m=box(g,cx+k*inset,l*20+7,-y-8.5,38,l===7?25+random()*34:21,Math.hypot(17,dx)+2,[0x9a4633,0xbf5e3b,0xd67948,0x9c4330,0xe59253,0xb45333,0xe99459,0xc46943][l])
           m.rotation.y=-Math.atan2(dx,17)
         }
