@@ -54,11 +54,11 @@ h2{margin:0 0 18px}p{line-height:1.8;color:#d2e1ec}
 <dialog id="guide"><h2>비행 안내</h2>
 <p><b class="teal">활주로 출발</b>　W로 출력을 올려 61 kt를 넘기고 ↓를 약 1초 당기세요. 공중에서 시작하려면 N 또는 상단의 도전 모드를 선택하세요.</p>
 <p>↑ ↓ 기수 내림·올림　← → 롤　A D 러더　W S 출력<br>Space 브레이크　H 랜딩기어　F V 플랩　PgUp PgDn 트림　T 트림 초기화　B 바람<br>C 시점　마우스 오른쪽 드래그로 조종석 시선 이동<br>N 곡예 연습　J 곡예 전환 (착륙 전 수평에서 해제)<br>1–5 기체　P 일시정지　R 재시작　M 소리　L 저사양<br>G EXPERT　X CRAZY　E ENDLESS　같은 모드 키로 자유비행 복귀</p>
-<p>왼쪽·오른쪽 표시는 피할 방향입니다. 장애물 가까이 통과하면 추가 점수를 받습니다. CRAZY에서는 강물 위에서 92 m 아래를 유지하세요.</p>
+<p>왼쪽·오른쪽 표시는 피할 방향입니다. 장애물 가까이 통과하면 추가 점수를 받습니다. 코스 고도 제한은 150 m(약 492 ft)입니다. 초과 후 2초 안에 내려오세요. HOTAS 9번 버튼으로 재시작합니다.</p>
 <p id="device">PC 모드로 HOTAS를 연결하고 버튼을 누르세요.</p>
 <button id="calibrate">HOTAS 축 설정</button><button id="keyboard">키보드 전용</button><button id="quality">저사양 전환</button><button class="primary close">닫기</button></dialog>
 <dialog id="setup"><h2>HOTAS 설정</h2><p id="prompt"></p><p id="axes"></p><button class="primary" id="record">기록</button><button class="close">취소</button></dialog>
 <div id="loading" style="position:fixed;top:42%;width:100%;text-align:center">비행장 준비 중…</div>
 <script>window.addEventListener('error',e=>{document.getElementById('loading').textContent='게임 시작 오류 · '+(e.message||'새로고침 후 다시 시도하세요')})</script>
-<script type="module" src="./app.js"></script>
+<script type="module" src="./app.js?v=2"></script>
 </body></html>

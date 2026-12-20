@@ -1,6 +1,6 @@
 import {FLEET,ROWS,BLOCKS} from './data.js'
-import {Flight,modes,clamp,rad} from './flight.js'
-import {resize,draw} from './scene.js'
+import {Flight,modes,clamp,rad,ceiling,grace} from './flight.js?v=2'
+import {resize,draw} from './scene.js?v=2'
 const $=id=>document.getElementById(id)
 const keys=new Set(),down=k=>Number(keys.has(k))
 const names=['경비행기','곡예기','레이싱 프로펠러기','소형 제트기','고출력 제트기']
@@ -137,6 +137,9 @@ function poll(){
   }
   stick=next
   const btn=i=>!!stick?.buttons[i]?.pressed
+  const restart=btn(8)&&!previous[8]
+  previous[8]=btn(8)
+  if(restart&&!keyboard&&!dialog())action('KeyR')
   if(!stick||!layout||keyboard||dialog())return [0,0,0,false,0]
   const a=layout.map(([i,lo,hi])=>(stick.axes[i]-lo)/(hi-lo))
   const dead=v=>clamp(Math.sign(v)*Math.max(0,Math.abs(v)-.11)/.89,-1,1)
@@ -161,6 +164,7 @@ function hud(){
   let tip=!p.air?(p.landed?'착륙 성공 · S 출력 감소 + Space 제동':p.v<30?'W 가속　·　61 kt에서 ↓ 당기기　·　N 공중 출발':'↓ 약 1초 당겨 이륙'):(p.v<24?'실속 위험 · W 가속':p.gear<1&&p.z<18&&p.vs<0?'H 랜딩기어 내림':'')
   if(p.acro&&!p.mode)tip='ACRO　·　착륙 전 수평 자세에서 J로 해제'
   if(matchMedia('(pointer:coarse)').matches&&!p.air)tip='출력 ＋ 길게　·　61 kt에서 ↓'
+  if(p.mode&&p.z>=ceiling-15)tip='고도 제한 '+ceiling+' m (약 '+num(ceiling*3.281)+' ft) · 하강하세요'+(p.over?' · '+(Math.ceil((grace-p.over)*10)/10).toFixed(1)+'초 남음':'')
   $('tip').textContent=p.done||paused?'':tip
   $('shade').style.opacity=p.black
   $('bonus').textContent=p.t<p.until?p.note:''
@@ -175,7 +179,7 @@ function hud(){
   if(!$('end').hidden){
     $('end').querySelector('h2').textContent=p.done||'일시정지'
     $('end').querySelector('p').textContent=modes[p.mode]+'　'+num(p.score)+' 점　'+p.t.toFixed(1)+' s'
-    $('resume').textContent=p.done?'다시 도전 (R)':'계속 (P)'
+    $('resume').textContent=p.done?(stick&&!keyboard?'다시 도전 (R / HOTAS 9)':'다시 도전 (R)'):'계속 (P)'
   }
 }
 function frame(now){

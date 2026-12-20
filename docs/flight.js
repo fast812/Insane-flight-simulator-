@@ -8,6 +8,7 @@ export function river(y){
   return [a+(b-a)*(u-i),w+(v-w)*(u-i)]
 }
 export const modes=['자유비행','EXPERT','CRAZY','ENDLESS']
+export const ceiling=150, grace=2
 export class Flight{
   constructor(mode=0,kind=0){
     this.mode=mode;this.kind=kind;this.stats=FLEET[kind]
@@ -21,7 +22,7 @@ export class Flight{
     this.time=mode===1?100:mode===2?102:Infinity
     this.total=[0,BLOCKS.length,ROWS.length,Infinity][mode]
     this.i=this.score=this.combo=this.until=0;this.gap=Infinity
-    this.done='';this.note='';this.rows=new Map()
+    this.done='';this.note='';this.rows=new Map();this.over=0
     if(mode===3){this.next=-920;this.cx=0;this.extend()}
   }
   extend(){
@@ -36,25 +37,26 @@ export class Flight{
   obstacle(i){
     if(this.mode===1){
       let [y,a,b,l,u]=BLOCKS[i], [x,z,s]=MOTION[i]||[0,0,0],w=sin(this.t*s+i)
+      if(u===115)u=ceiling+25
       return {y,label:l?'아래로':u<92?'위로':a===-68?'오른쪽':b===68?'왼쪽':'양옆',boxes:[[(a+b)/2+x*w,y,(l+u)/2+z*w,(b-a)/2,10,(u-l)/2,0]]}
     }
     if(this.mode===2){
       const [x,w,k,h]=ROWS[i],y=-920+170*(i+1),wave=sin(this.t*(1.2+.11*(i%5))+i*1.9)
-      let a=x-w-25,b=x+w+25,l=0,u=113
+      let a=x-w-25,b=x+w+25,l=0,u=ceiling+25
       if(k==='L') a=x+h+(i<8?6:9)*wave
       if(k==='R') b=x+h+(i<8?6:9)*wave
-      if(k==='B'){l=h;u=110}
+      if(k==='B')l=h
       if(k==='D'){l=9*wave;u=h+l}
       return {y,label:({L:'왼쪽',R:'오른쪽',B:'다리 아래',D:'수문 위'})[k],boxes:[[(a+b)/2,y,(l+u)/2,(b-a)/2,7,(u-l)/2,0]]}
     }
     let [y,x,w,k,phase]=this.rows.get(i),wave=sin(phase+this.t*(1+min(i,50)*.015))
     if(k===4)x+=7*wave
     const a=x-w,b=x+w,d=k===0?30:6,z=k===3?11*wave:0
-    const boxes=[[(a-80)/2,y,55,(a+80)/2,d,60,0],[(80+b)/2,y,55,(80-b)/2,d,60,0]]
+    const boxes=[[(a-80)/2,y,85,(a+80)/2,d,90,0],[(80+b)/2,y,85,(80-b)/2,d,90,0]]
     if(k===1)boxes.push([x,y,111-(this.t*23+phase*20)%132,6,6,6,0])
     else if(k===2)boxes.push([x,y,56,w,2,1.5,this.t*48*rad+phase])
     else if(k===5)boxes.push([x,y,94-24*clamp(1.5-abs((this.t*.4+phase)%3-1.5)),w,6,17,0])
-    else boxes.push([x,y,9+z,w,d,22,0],[x,y,103+z,w,d,22,0])
+    else boxes.push([x,y,9+z,w,d,22,0],[x,y,133+z,w,d,52,0])
     return {y,label:['터널','낙석','회전 날개','리프트','이동문','붕괴 다리'][k],boxes,x}
   }
   toggle(){
@@ -120,8 +122,12 @@ export class Flight{
     const span=5.8*this.stats[4],w=this.acro?max(1.45,span*abs(cos(this.bank*rad))):span
     const h=max(2,1+span*abs(sin(this.bank*rad))),z=this.z+1.4
     const [cx,width]=this.mode===2?river(this.y):[0,this.mode===1?68:80]
+    this.over=this.z>ceiling?this.over+dt:0
     if(this.t>this.time)this.done='시간 초과'
-    else if(abs(this.x-cx)+w>width||old>this.y||z+h>(this.mode===3?105:92)||z-h<(this.mode===1?26:8))this.done='코스 이탈'
+    else if(z-h<=(this.mode===1?0:8))this.done=this.mode===1?'지면 충돌':'수면 충돌'
+    else if(abs(this.x-cx)+w>width)this.done=this.x<cx?'왼쪽 벽 충돌':'오른쪽 벽 충돌'
+    else if(old>this.y)this.done='역방향 비행'
+    else if(this.over>=grace-1e-9)this.done='고도 제한 초과'
     if(this.done)return
     const {y,boxes}=this.obstacle(this.i)
     for(let [x,_,alt,a,d,b,angle] of boxes){
