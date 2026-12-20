@@ -31,12 +31,13 @@ EXE 하나만 내려받아 실행하세요. Python, Fly.bat, 별도 음원 설�
 
 이 빌드에는 게시자 코드 서명이 없습니다. Windows Smart App Control이 차단할 수 있습니다. 차단되면 보안 설정을 유지하고 차단된 파일명과 메시지를 확인하세요. [Microsoft 안내](https://support.microsoft.com/en-gb/windows/security/threat-malware-protection/smart-app-control-frequently-asked-questions)
 
-### 소스 코드로 실행하기
+### 자동 설치 ZIP으로 실행하기
 
-1. GitHub에서 **Code → Download ZIP**을 선택하고 쓰기 가능한 폴더에 **모두 압축 풀기**를 실행합니다.
-2. Python이 없다면 [Python 3.14 64비트](https://www.python.org/downloads/windows/)를 설치합니다. 설치 화면에 Add python.exe to PATH가 보이면 선택하세요.
-3. 압축을 푼 폴더에서 **Fly.bat**을 더블클릭합니다. 처음에는 인터넷을 통해 Panda3D와 pygame-ce를 전용 가상환경에 설치합니다. 설치 중에는 창을 닫지 마세요.
-4. 이후에는 같은 파일로 바로 실행할 수 있습니다. 조이스틱 없이도 키보드로 조종할 수 있습니다.
+1. [V1.0 자동 설치 ZIP](https://github.com/fast812/Insane-flight-simulator-/releases/download/v1.0.0/Skybound-AutoSetup-win64.zip)을 내려받고 쓰기 가능한 폴더에 **모두 압축 풀기** 합니다.
+2. **Fly.bat**을 더블클릭합니다. 64비트 Python 3.10~3.14가 없으면 WinGet으로 Python 3.14를 현재 사용자 계정에 설치합니다. Windows나 WinGet에서 확인을 요청하면 내용을 검토하세요.
+3. 첫 실행 시 인터넷으로 Panda3D와 pygame-ce를 게임 폴더의 전용 환경에 설치하고 게임을 시작합니다. 다음부터 같은 Fly.bat으로 실행하세요.
+
+Windows x64용입니다. WinGet이 없으면 Microsoft Store에서 앱 설치 관리자를 업데이트하세요. Smart App Control이 배치 파일이나 구성 요소를 차단하면 실행을 중단하고 보안 설정을 유지하세요.
 
 실행 오류가 나면 콘솔에 표시된 메시지를 확인하세요. Fly.bat만 옮기거나 ZIP 안에서 실행하면 게임 파일을 찾을 수 없습니다. Python을 교체한 뒤 오류가 지속되면 게임을 종료하고 프로젝트 안의 .venv 폴더 이름을 .venv-old로 바꾼 후 다시 실행하세요.
 
