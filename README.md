@@ -6,7 +6,7 @@
 
 ### Windows 64비트용 단일 실행 파일
 
-**[Skybound V0.3 EXE 다운로드](https://github.com/parkwb0329-cmyk/Insane-flight-simulator-/raw/refs/heads/main/downloads/Skybound-v0.3-win64.exe)** · [SHA-256](downloads/SHA256SUMS.txt)
+**[Skybound V0.3 EXE 다운로드](https://github.com/fast812/Insane-flight-simulator-/raw/refs/heads/main/downloads/Skybound-v0.3-win64.exe)** · [SHA-256](downloads/SHA256SUMS.txt)
 
 EXE 하나만 내려받아 실행하세요. Python, Fly.bat, 별도 음원 설치가 필요 없습니다. 첫 화면까지 몇 초 걸릴 수 있습니다. 조이스틱 보정값은 `%LOCALAPPDATA%\Skybound\hotas.json`에 저장됩니다.
 
