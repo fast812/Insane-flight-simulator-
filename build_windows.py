@@ -5,7 +5,7 @@ import panda3d
 import PyInstaller.__main__
 
 panda = Path(panda3d.__file__).parent
-args = ['--noconfirm','--onefile','--windowed','--noupx','--name=Skybound-v0.3.2-win64',
+args = ['--noconfirm','--onefile','--windowed','--noupx','--name=Skybound-v1.0-win64',
         '--add-data=sounds:sounds',f'--add-data={panda}/etc:panda3d/etc',
         f'--add-data={sys.base_prefix}/LICENSE.txt:licenses/python']
 for entry in importlib.metadata.files('panda3d'):

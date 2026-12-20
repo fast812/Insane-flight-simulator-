@@ -42,7 +42,7 @@ if errorlevel 1 goto setup_error
 if errorlevel 1 goto setup_error
 
 :play
-echo [Skybound] Starting V0.3.2...
+echo [Skybound] Starting V1.0...
 if /i "%~1"=="--test" (
     "%VENV_PY%" preview.py
 ) else (

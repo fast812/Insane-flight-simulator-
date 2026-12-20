@@ -58,18 +58,22 @@ class Canyon(Course):
         bottom=p.z+1.4-half
         top=p.z+1.4+half
         x,w=channel(p.y)
-        clearance=w-abs(p.x-x)-5.8
+        clearance=w-abs(p.x-x)-p.width
         if p.time>LIMIT: self.reason='제한 시간 초과'
         elif top>HIGH or p.y<old[1]: self.reason='협곡 이탈'
         elif bottom<LOW: self.reason='수면 충돌'
         elif clearance<0: self.reason='암벽 충돌'
         elif old[1]-4.6<=y+7 and p.y+2.7>=y-7:
             left,right,lo,hi=bounds(i,p.time)
-            if p.x+5.8>=left and p.x-5.8<=right and top>=lo and bottom<=hi:
-                self.reason='장애물 충돌'
+            gap=max(left-p.x-p.width,p.x-p.width-right,lo-top,bottom-hi)
+            if gap<=0: self.reason='장애물 충돌'
+            else: self.sample(p,gap)
         elif p.y-4.6>y+7:
-            self.index+=1
-            self.score+=150+round(min(p.speed,65))
+            self.passed(p,150)
+        if not self.reason and bottom<LOW+3 and p.speed>30 and p.y>old[1]:
+            self.skimming+=50/120
+            self.score+=int(self.skimming)
+            self.skimming%=1
         if self.reason:
             p.crashed=True
             p.status='CRASH'

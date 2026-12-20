@@ -1,6 +1,23 @@
 # Insane-flight-simulator-
 
-## Skybound V0.3.2
+## Skybound V1.0
+
+**[V1.0 Windows 64비트 EXE 다운로드](https://github.com/fast812/Insane-flight-simulator-/releases/download/v1.0.0/Skybound-win64.exe)** · [SHA-256](https://github.com/fast812/Insane-flight-simulator-/releases/download/v1.0.0/SHA256SUMS.txt)
+
+미서명 빌드입니다. Windows Smart App Control이 실행을 차단할 수 있습니다. 차단되면 보안 설정을 유지하세요. SHA-256은 파일 일치 확인용이며 게시자 인증을 제공하지 않습니다.
+
+### 성능과 조작
+
+- F3로 기본 1280×800과 저사양 960×600 사이를 전환합니다. 저사양 모드에서는 구름을 숨기고 계기판 갱신 빈도를 낮춥니다. 비행 물리는 두 모드 모두 120Hz입니다.
+- V1.0에서 계기판 텍스처의 색상 변환과 상하 반전을 줄이고 반복되는 글자를 캐시합니다. 기본 멀티샘플링을 껐습니다. 프레임 속도는 장치와 전원 설정에 따라 달라집니다.
+- F1로 기체 선택 화면을 열고 닫습니다. 1~5로 Trainer, Acro, Racer, Sprint Jet, Falcon을 고르면 현재 모드가 재시작됩니다.
+- C로 추적 → 조종석 → 전방 사선 시점을 순환합니다. 조종석에서 마우스 오른쪽 버튼을 누른 채 움직이거나 HOTAS 햇 스위치로 둘러봅니다. SDL 7번 버튼은 시점, 8번은 곡예 전환입니다.
+- N은 고도 450m에서 곡예 연습을 시작합니다. 공중에서 J를 누르면 아케이드 곡예 조종으로 전환합니다. ←/→로 롤, ↓로 루프, A/D로 방향을 조절합니다. 배면이나 칼날 자세에서 조종간을 중립으로 놓으면 자세를 유지합니다. 6G를 넘으면 시야가 어두워집니다. 착륙 전 기체를 수평으로 맞추고 J로 일반 모드로 돌아오세요.
+- E로 ENDLESS에 진입하거나 나갑니다. R로 새 코스를 생성합니다. 터널, 리프트, 낙석, 회전 날개, 이동문, 붕괴 다리가 무작위로 등장하며 45구간까지 간격과 폭이 줄어듭니다. 비행 구역은 좌우 80m, 고도 8~105m입니다. 기본 점수는 150점과 최대 65점의 속도 보너스입니다.
+- G, X, E 코스에서 장애물과의 최소 간격이 5m 미만이면 100점, 2m 미만이면 300점, 1m 미만이면 500점입니다. 연속 성공은 최대 5배, 배면 통과는 추가 1,000점입니다. X 협곡에서 기체 아래쪽이 수면 3m 이내이고 전진 속력 조건을 충족하면 초당 50점을 얻습니다.
+- 세 모드 모두 역방향으로 비행하면 실패합니다. 루프는 N 연습 모드를 권장합니다. 조종석은 공통 모델이며 기종별 성능은 게임용 근사치입니다.
+
+## Windows 설치 안내
 
 ![고난도 회피 비행](preview.png)
 
@@ -67,10 +84,10 @@ Windows x64, Python 3.14 환경에서 소스용 의존성을 설치한 다음 �
 ```powershell
 .\.venv\Scripts\python.exe -m pip install PyInstaller==6.22.3
 .\.venv\Scripts\python.exe build_windows.py
-.\dist\Skybound-v0.3.2-win64.exe --self-test
+.\dist\Skybound-v1.0-win64.exe --self-test
 ```
 
 배포판에는 Python 3.14.2, Panda3D 1.10.16, pygame-ce 2.5.8이 포함됩니다. [pygame-ce 소스 및 라이선스](https://github.com/pygame-community/pygame-ce/tree/2.5.8)
 
-checks.py는 이착륙과 기어, 입력, 충돌, 강풍에서의 자동 회피 비행을 검사합니다. preview.py는 회피 코스에서 FPS를 측정하고 화면을 저장합니다.
+v4_checks.py는 곡예, 니어미스 및 무한 모드를 검사합니다. checks.py는 이착륙과 기어, 입력, 충돌, 강풍에서의 자동 회피 비행을 검사합니다. preview.py는 회피 코스에서 FPS를 측정하고 화면을 저장합니다.
 sounds 폴더에는 make_sounds.py로 만든 배기음, 프로펠러, 기류, 밸브 음원이 들어 있습니다. OpenAL에서 RPM, 출력, 속도, 플랩과 기어 상태에 맞춰 재생합니다. 실제 항공기 녹음이 아닌 합성음입니다.

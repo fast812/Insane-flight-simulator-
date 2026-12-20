@@ -69,9 +69,12 @@ def world(root):
     for y in range(-945,946,45): m.box(0,y,.05,1.3,23,0,'fffbec')
     return m.build(root)
 
-def aircraft(root):
+def aircraft(root,kind=0):
     m=Mesh()
     white,red,shade='fffcf2','e43e27','b9cad5'
+    red=['e43e27','ffb020','16b6be','6a84cd','ef6638'][kind]
+    if kind>=3:
+        white,shade=('c6d5e6','637890') if kind==3 else ('647681','34424e')
     def ring(y,w,z,h):
         return [(w*cos(i*pi/4),y,z+h*sin(i*pi/4)) for i in range(8)]
     sections=[(-4.5,.12,.42,.16),(-1.4,.62,0,.69),(.95,.69,0,.73),(2.1,.48,-.08,.47),(2.5,.13,-.08,.13)]
@@ -82,13 +85,25 @@ def aircraft(root):
             m.face(c,u[i],v[i],v[(i+1)%8],u[(i+1)%8])
     m.box(0,0,.27,1.21,1.85,.67,'426381','19364a')
     m.box(0,-.95,.25,.07,.06,.7,white)
-    m.box(0,.15,.91,11.6,1.61,.13,white,shade)
+    if kind<3: m.box(0,.15,.91,11.6,1.61,.13,red if kind==2 else white,shade)
+    if kind==1: m.box(0,.1,-.35,10,1.4,.1,red,shade)
+    if kind>=3:
+        m.face(white,(-.48,2,0),(.48,2,0),(0,4.8,0))
+        m.face(shade,(0,2,.45),(.48,2,0),(0,4.8,0))
+        m.face(shade,(0,2,.45),(-.48,2,0),(0,4.8,0))
+        for k in (-1,1):
+            sweep=2 if kind==3 else 3.2
+            m.face(white,(0,1.3,0),(k*5.8,-sweep,0),(k*5.8,-sweep-.85,0),(0,-2.6,0))
+            m.box(k*5.65,-sweep-.4,0,.3,.85,.09,red)
+            m.box(k*.55,-2.4,-.3,.57,2.8,.6,shade,'263746')
+            m.box(k*.55,-3.83,-.23,.43,.05,.46,'ff993d')
+            if kind==4: m.face(white,(k*.65,-3.9,0),(k*1.1,-4,1.8),(k*.65,-2.4,0))
     m.box(0,-3.9,.35,4,1,.09,white,shade)
     for k in (-1,1):
-        m.box(k*5.48,.15,1.045,.6,1.62,0,red)
-        m.box(k*4.99,.15,1.045,.12,1.62,0,red)
+        if kind<3: m.box(k*5.48,.15,1.045,.6,1.62,0,red)
+        if kind<3: m.box(k*4.99,.15,1.045,.12,1.62,0,red)
         m.box(k*1.83,-3.9,.45,.34,1,0,red)
-        m.face(shade,(k*.45,0,-.44),(k*.45,.1,-.58),(k*3.9,.1,.94),(k*3.8,0,.94))
+        if kind<3: m.face(shade,(k*.45,0,-.44),(k*.45,.1,-.58),(k*3.9,.1,.94),(k*3.8,0,.94))
         m.face(red,(k*.055,-4.55,.35),(k*.055,-4.55,2.08),(k*.055,-4.06,2.08),(k*.055,-2.82,.35))
     m.box(0,-4.54,.35,.12,.06,1.73,red)
     return m.build(root)

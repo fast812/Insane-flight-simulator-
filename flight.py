@@ -7,7 +7,63 @@ import pygame as pg
 def clamp(x,a=-1,b=1):
     return min(b,max(a,x))
 
+# Display name, maximum arcade speed (m/s), acceleration, control response, wing span factor.
+FLEET=[('Trainer',61,3.65,1.,1.),('Acro',106,6,1.75,.78),
+       ('Racer',153,8,1.35,.84),('Sprint Jet',236,12,1.2,.9),('Falcon',417,19,1.55,1.)]
+
 class Plane:
+    kind=0
+    acro=False
+    g=1.
+    blackout=0.
+    attitude=None
+
+    @property
+    def radius(self):
+        return 5.8*FLEET[self.kind][4]
+
+    @property
+    def width(self):
+        return max(1.45,self.radius*abs(cos(radians(self.bank)))) if self.acro else self.radius
+
+    def toggle_acro(self):
+        from panda3d.core import Quat
+        if not self.airborne or self.crashed: return
+        if self.acro:
+            if abs(self.bank)>75 or not -30<self.pitch<25: return
+            self.acro=False
+            return
+        self.attitude=Quat()
+        self.attitude.setHpr((-self.heading,self.pitch,self.bank))
+        self.acro=True
+
+    def stunt(self,dt):
+        # Arcade flight-path control in the aircraft's own frame; no Euler angle stops.
+        from panda3d.core import Quat
+        _,cap,power,rate,_=FLEET[self.kind]
+        d=Quat()
+        authority=clamp(self.speed/32,.2,1)
+        pitch_rate=(self.elevator*52*rate+self.trim)*authority
+        d.setHpr((-self.rudder*32*dt,pitch_rate*dt,self.roll*145*rate*dt))
+        self.attitude=d*self.attitude
+        self.attitude.normalize()
+        h,self.pitch,self.bank=self.attitude.getHpr()
+        self.heading=(-h)%360
+        f=self.attitude.getForward()
+        self.g=self.attitude.getUp().z+self.speed*radians(pitch_rate)/9.81
+        self.speed=clamp(self.speed+dt*(power*(self.throttle-(self.speed/cap)**2)
+                         -5*f.z-.02*abs(self.g)-self.gear*.65-self.flap*.025),0,cap)
+        self.vs=self.speed*f.z+self.vertical-max(0,28-self.speed)*.9
+        self.x+=(self.speed*f.x+self.wind+self.gust)*dt
+        self.y+=self.speed*f.y*dt
+        self.z+=self.vs*dt
+        self.alpha=0
+        self.status='STALL' if self.speed<24 else 'FLIGHT'
+        if self.z<=0:
+            self.z=0
+            self.crashed=True
+            self.status='CRASH'
+
     x=0.; y=-920.; z=0.; heading=0.; pitch=0.; bank=0.
     speed=0.; vs=0.; throttle=0.; crashed=False; airborne=False
     roll=elevator=rudder=trim=flap=flap_target=0.
@@ -41,15 +97,20 @@ class Plane:
             v=getattr(self,attr)
             setattr(self,attr,v+(target-v)*(1-exp(-6*dt)))
 
+        self.blackout=clamp(self.blackout+dt*(.65 if abs(self.g)>6 else -.85),0,.82)
+        if self.acro:
+            self.stunt(dt)
+            return
+        _,cap,power,rate,_=FLEET[self.kind]
         # Longitudinal point mass, SI units. Horizontal airspeed and vertical ground speed.
         v=self.speed
         ground=not self.airborne
         air_up=self.vs-self.vertical if not ground else 0
         gamma=atan2(air_up,max(v,1))
         authority=clamp((v/30)**2,0,1)
-        self.bank=clamp(self.bank+dt*((52*self.roll*authority+3*self.gust if not ground else 0)
+        self.bank=clamp(self.bank+dt*((52*rate*self.roll*authority+3*self.gust if not ground else 0)
                          -self.bank*(6 if ground else .32)),-78,78)
-        self.pitch=clamp(self.pitch+dt*((24*self.elevator+self.trim)*authority
+        self.pitch=clamp(self.pitch+dt*((24*rate*self.elevator+self.trim)*authority
                          -self.pitch-1.3*max(0,self.alpha-15)),0 if ground else -32,26)
         self.alpha=self.pitch-degrees(gamma)
         # Wing area 16.2 m², mass 1030 kg. Lift falls beyond the critical angle.
@@ -58,7 +119,15 @@ class Plane:
         cl*=max(.32,1-.065*max(0,abs(self.alpha)-15))
         lift=q*cl
         drag=q*(.035+.014*self.gear+.055*cl*cl+.000085*self.flap**2+.01*max(0,abs(self.alpha)-15))
+        if self.kind:
+            # Arcade assist keeps faster aircraft controllable at cruise speed.
+            factor=min(1.,(46/max(1,v))**2)
+            lift*=factor
+            drag*=factor
         thrust=3.65*(self.rpm-720)/1980/(1+(v/56)**2)
+        if self.kind:
+            thrust=power*(self.rpm-720)/1980*(1-.83*(v/cap)**2)
+        self.g=lift/9.81
         bank=radians(self.bank)
         up=lift*cos(bank)
         az=up*cos(gamma)-drag*sin(gamma)+thrust*sin(radians(self.pitch))-9.81
@@ -67,7 +136,7 @@ class Plane:
             ax-=.32+6*brake
             if self.pitch<2: az=min(0,az)
         self.vs+=az*dt
-        self.speed=clamp(v+dt*ax,0,105)
+        self.speed=clamp(v+dt*ax,0,cap if self.kind else 105)
         self.heading=(self.heading+dt*(self.rudder*(22 if ground else 8)*clamp(v/7,0,1)
                         +degrees(lift*sin(bank)/max(19,v))))%360
         drift=0 if ground else (self.wind+self.gust)*clamp(self.z/8,0,1)
