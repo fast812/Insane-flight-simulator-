@@ -2,18 +2,32 @@ from math import sin, radians
 from flight import Plane
 
 # Along-track centre, left/right limits and vertical extent of each solid obstacle.
-WIDTH=82
-LOW,HIGH=22,98
+WIDTH=68
+LOW,HIGH=26,92
+LIMIT=100
 BLOCKS=[
-    (-680,-13,82,0,115), (-440,-82,-8,0,115),
-    (-220,-82,82,0,63), (5,13,82,0,115),
-    (225,-82,82,57,115), (445,-82,-9,0,115),
-    (650,-14,25,0,115), (860,-82,82,0,67),
-    (1060,-82,7,0,115), (1260,-82,82,62,115),
-    (1460,-9,82,0,115), (1660,-82,82,0,65),
-    (1860,-82,-10,0,115), (2060,-18,22,0,115),
-    (2260,-82,82,54,115), (2460,0,82,0,115)]
+    (-680,-15,68,0,115), (-460,-68,-6,0,115),
+    (-260,-68,68,0,65), (-65,5,68,0,115),
+    (130,-68,68,55,115), (325,-68,0,0,115),
+    (510,-20,19,0,115), (695,-68,68,0,68),
+    (880,-68,12,0,115), (1065,-68,68,60,115),
+    (1250,-12,68,0,115), (1435,-68,68,0,66),
+    (1620,-68,-6,0,115), (1800,-17,19,0,115),
+    (1980,-68,68,55,115), (2160,-5,68,0,115),
+    (2335,-18,19,0,115), (2510,-68,68,0,66),
+    (2685,-68,3,0,115), (2860,-68,68,59,115),
+    (3035,-19,20,0,115), (3210,-68,68,0,68)]
 DEPTH=10
+
+# (lateral amplitude, vertical amplitude, radians/sec). Same clock for drawing and impact.
+MOTION={2:(0,5,1.2),6:(15,0,1.05),7:(0,6,1.3),9:(0,5,1.5),
+        11:(0,6,1.4),13:(17,0,1.1),14:(0,6,1.35),16:(17,0,1.25),
+        17:(0,7,1.4),19:(0,6,1.45),20:(18,0,1.3)}
+
+def offset(index,time):
+    dx,dz,rate=MOTION.get(index,(0,0,0))
+    phase=sin(time*rate+index)
+    return dx*phase,dz*phase
 
 def hint(block):
     _,left,right,bottom,top=block
@@ -43,13 +57,18 @@ class Course:
     def update(self,p,old):
         if p.crashed or self.index==len(BLOCKS): return
         y,left,right,low,high=BLOCKS[self.index]
+        dx,dz=offset(self.index,p.time)
+        left,right=left+dx,right+dx
+        low,high=low+dz,high+dz
         # Conservative swept airframe bounds for the 120 Hz physics step.
         dz=max(2,1+5.8*abs(sin(radians(p.bank))))
         bottom=min(old[2],p.z)+1.4-dz
         top=max(old[2],p.z)+1.4+dz
         xmin=min(old[0],p.x)-5.8
         xmax=max(old[0],p.x)+5.8
-        if xmin<-WIDTH or xmax>WIDTH or bottom<LOW or top>HIGH or p.y<old[1]:
+        if p.time>LIMIT:
+            self.reason='제한 시간 초과'
+        elif xmin<-WIDTH or xmax>WIDTH or bottom<LOW or top>HIGH or p.y<old[1]:
             self.reason='비행 구역 이탈'
         elif (old[1]-4.6<=y+DEPTH and p.y+2.7>=y-DEPTH and
               xmax>=left and xmin<=right and bottom<=high and top>=low):

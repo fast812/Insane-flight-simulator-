@@ -152,16 +152,20 @@ def landing_gear(model):
     return parts
 
 def industrial_course(root):
-    from course import BLOCKS,WIDTH,LOW,HIGH,DEPTH
+    from course import BLOCKS,WIDTH,LOW,HIGH,DEPTH,MOTION
+    track=root.attachNewNode("track")
+    moving={}
     m=Mesh()
     for sign in (-1,1):
         x=sign*(WIDTH+3)
-        for y in range(-900,2600,100):
+        for y in range(-900,BLOCKS[-1][0]+150,100):
             m.box(x,y,0,6,99,110,'445567','35475a')
             for z in (LOW,HIGH):
                 m.box(x,y,z,6.4,99,1.2,'76f2de')
             m.box(x,y,0,6.6,4,110,'62778b')
-    for y,a,b,lo,hi in BLOCKS:
+    m.build(track)
+    for index,(y,a,b,lo,hi) in enumerate(BLOCKS):
+        m=Mesh()
         w=b-a
         x=(a+b)/2
         m.box(x,y,lo,w,2*DEPTH,hi-lo,'8296a5','29394d')
@@ -176,11 +180,88 @@ def industrial_course(root):
                         if lo or hi<HIGH:
                             return (x+v,face,(lo+10+6*j if lo else hi-10-6*j)+(-u if lo else u))
                         return (x+sign*(u+6*j-6),face,60+v)
-                    m.face('ffce47',point(0,0),point(3,0),point(-3,side*8),point(-6,side*8))
+                    m.face('ff69cc' if index in MOTION else 'ffce47',point(0,0),point(3,0),point(-3,side*8),point(-6,side*8))
         for edge in (a+1.5,b-1.5):
             m.box(edge,y,lo,3,2*DEPTH+.6,hi-lo,'ff5929')
             for z in range(lo+2,hi-3,9):
                 m.box(edge,y, z,3.1,2*DEPTH+.9,3,'fff1cc')
         for z in (lo,hi-2):
             m.box(x,y,z,w,2*DEPTH+1,2,'ffb12a')
-    return m.build(root)
+        node=m.build(track)
+        if index in MOTION: moving[index]=node
+    return track,moving
+
+def make_canyon(root):
+    import canyon as c
+    track=root.attachNewNode('Redwater')
+    rng=Random(835)
+    m=Mesh()
+    m.box(0,1150,8,1800,6000,0,'187c88')
+    # Horizontal strata with sunlit ledges and contrasting shaded cliffs.
+    for side in (-1,1):
+        prev=None
+        levels=[6,13,15,26,28,44,47,53,69,72,85,90,100,119,123,148,174]
+        shades=['864234','f6ad6d','bb5940','e88955','8d3d30','c4623c','ac4b36',
+                'd5784d','ffc37d','b6553c','f19c61','cb6741','ad492f','ed9758','b4573a','ef9256']
+        for y in range(c.START-170,c.station(c.COUNT-1)+380,17):
+            center,w=c.channel(y)
+            x=center+side*w
+            heights=[]
+            lip=rng.uniform(0,32)
+            for j,z in enumerate(levels):
+                recess=[0,0,2,1,4,0,2,1,0,3,1,4,1,3,7,13,47][j]
+                depth=recess+rng.random()*(1.7 if z<95 else 6)
+                height=z+(sin(y*.017)*3+rng.random())*(z>15)+lip*max(0,z-108)/70
+                heights.append((x+side*depth,y,height))
+            if prev:
+                for j,base in enumerate(shades):
+                    light=rng.uniform(.81,1.08)*(.75 if side==-1 else 1)
+                    def tint(k):
+                        return ''.join(f'{min(255,int(n*light*k)):02x}' for n in bytes.fromhex(base))
+                    m.face(tint(1),prev[j],heights[j],heights[j+1])
+                    m.face(tint(.91),prev[j],heights[j+1],prev[j+1])
+                # Bright foam at the two banks.
+                xx=prev[0][0]
+                m.face('a3dbcf',(x,y,8.1),(xx,y-17,8.1),(xx-side*2,y-17,8.1),(x-side*rng.uniform(1,4),y,8.1))
+            for j in range(4):
+                m.box(center+rng.uniform(-w,w),y+rng.uniform(-8,8),8.05,rng.uniform(.1,1.2),rng.uniform(3,13),0,rng.choice(['349ba1','49aeae','268992']))
+            prev=heights
+    m.build(track)
+    moving={}
+    for i,(x,w,kind,h) in enumerate(c.ROWS):
+        y=c.station(i)
+        a,b,lo,hi=c.bounds(i,0)
+        dx,dz=c.shift(i,0)
+        a,b,lo,hi=a-dx,b-dx,lo-dz,hi-dz
+        m=Mesh()
+        mid=(a+b)/2
+        span=b-a
+        if kind=='B':
+            # Stone bridge deck with a deep rock shelf behind it.
+            m.box(mid,y,lo,span,14,hi-lo,'f7ad67','923e30')
+            for z in range(lo+4,hi,8):
+                m.box(mid,y,z,span,14.3,3,'c9734a')
+            m.box(mid,y,lo,span,14.6,2,'ffcc72')
+        else:
+            m.box(mid,y,lo,span,14,hi-lo,'728896','203746')
+            for u in range(int(a)+2,int(b),7):
+                m.box(u,y,lo,1,14.4,hi-lo,'496373')
+            for z in range(int(lo)+7,int(hi),14):
+                m.box(mid,y,z,span,14.6,.65,'4b6b74')
+            if kind=='D':
+                m.box(mid,y,hi-3,span,15,3,'ffc84b')
+            else:
+                edge=a+1.5 if kind=='L' else b-1.5
+                m.box(edge,y,lo,3,15,hi-lo,'ff532d')
+                for z in range(9,110,8):
+                    m.box(edge,y,z,3.1,15.2,3,'fff5c5')
+        for j in range(3):
+            for side in (-1,1):
+                def pt(u,v):
+                    if kind in 'LR':
+                        return ((a+9+j*6+u if kind=='L' else b-9-j*6-u),y-7.6,51+v)
+                    return (x+v,y-7.6,(lo+7+j*6+u if kind=='B' else hi-7-j*6-u))
+                m.face('72ffdf',pt(0,0),pt(3,0),pt(9,side*9),pt(6,side*9))
+        node=m.build(track)
+        moving[i]=node
+    return track,moving

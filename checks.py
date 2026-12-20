@@ -78,18 +78,34 @@ for x,z in [(0,60),(-16,60),(-78,65),(-30,99),(-30,21)]:
 # Closed-loop pilot uses normal flight controls with the forced strong wind.
 from course import Course,BLOCKS
 from flight import clamp
-from math import radians,sin,cos
+from math import radians,sin,pi
+from course import MOTION,LIMIT
+# Same aircraft position clears a moving wall at its low point only.
+for phase,collision in [(pi/2,True),(3*pi/2,False)]:
+    q=Course()
+    q.index=2
+    p=q.start()
+    p.y=BLOCKS[2][0]
+    p.z=65
+    p.time=(phase+2*pi-2)/MOTION[2][2]
+    q.update(p,(0,p.y-.4,p.z))
+    assert p.crashed==collision
 q=Course()
 p=q.start()
-path=[(-27,58),(21,60),(14,77),(-14,68),(-5,44),(29,53),(45,63),(39,80),(29,71),(0,49),(-31,56),(-18,77),(16,66),(39,55),(7,41),(-27,52)]
+p.time=LIMIT+.01
+q.update(p,(p.x,p.y,p.z))
+assert p.crashed and q.reason=='제한 시간 초과'
+q=Course()
+p=q.start()
+path=[(-27,58),(21,60),(14,77),(-14,68),(-5,44),(29,53),(48,63),(39,80),(29,71),(0,49),(-31,56),(-18,77),(16,66),(48,55),(7,41),(-33,52),(-48,64),(-21,81),(22,68),(44,41),(49,53),(33,80)]
 for _ in range(14000):
     i=q.index
     x,z=path[i]
     dt=max(.85,(BLOCKS[i][0]-p.y)/p.speed)
-    vx=clamp((x-p.x)/dt,-16,16)
-    bank=clamp((vx-p.wind-p.speed*sin(radians(p.heading)))*5,-48,48)
+    vx=clamp((x-p.x)/dt,-20,20)
+    bank=clamp((vx-p.wind-p.speed*sin(radians(p.heading)))*5,-55,55)
     roll=clamp((bank-p.bank)*.055)
-    pitch=clamp((z-p.z)/dt*1.35,-12,13)
+    pitch=clamp((z-p.z)/dt*1.35,-16,16)
     elev=clamp((pitch-p.pitch)*.09+pitch/24)
     old=p.x,p.y,p.z
     p.step(1/120,(roll,elev,0,clamp(.415+(45-p.speed)*.1,0,1),False))
@@ -98,4 +114,4 @@ for _ in range(14000):
         print(i,round(p.x,1),round(p.z,1),round(p.y,1),q.score,q.reason)
     if p.crashed or q.index==len(BLOCKS): break
 assert q.index==len(BLOCKS)
-print('PASS')
+print(p.time,'PASS')

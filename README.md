@@ -1,12 +1,14 @@
 # Insane-flight-simulator-
 
-## Skybound V0.3
+## Skybound V0.3.2
 
 ![고난도 회피 비행](preview.png)
 
 ### Windows 64비트용 단일 실행 파일
 
-**[Skybound V0.3 EXE 다운로드](https://github.com/fast812/Insane-flight-simulator-/raw/refs/heads/main/downloads/Skybound-v0.3-win64.exe)** · [SHA-256](downloads/SHA256SUMS.txt)
+**[최신 Skybound EXE 다운로드](https://github.com/fast812/Insane-flight-simulator-/releases/latest/download/Skybound-win64.exe)** · [SHA-256](https://github.com/fast812/Insane-flight-simulator-/releases/latest/download/SHA256SUMS.txt)
+
+GitHub 로그인 없이 위 링크로 받을 수 있습니다. 저장소의 downloads 폴더에는 이전 V0.3이 보관되어 있습니다.
 
 EXE 하나만 내려받아 실행하세요. Python, Fly.bat, 별도 음원 설치가 필요 없습니다. 첫 화면까지 몇 초 걸릴 수 있습니다. 조이스틱 보정값은 `%LOCALAPPDATA%\Skybound\hotas.json`에 저장됩니다.
 
@@ -40,11 +42,18 @@ Windows에서 Fly.bat을 더블클릭하세요. 게임 창을 선택하면 키�
 
 - H로 랜딩기어를 접거나 폅니다. 지상에서는 잠기며, 완전히 내리기까지 3초 걸립니다. 기어를 내리면 항력이 증가하고, 전개 중이거나 접힌 상태로 착륙하면 충돌합니다.
 
-### 고난도 장애물 회피
+### V0.3.2 CRAZY 협곡
+
+X를 누르면 강풍이 부는 붉은 협곡에서 출발합니다. X를 다시 누르면 자유비행, G는 EXPERT 전환, R은 현재 코스 재시작입니다. 102초 안에 24개 장애물을 피하세요.
+첫 두 장애물은 왼쪽으로 피하고, 세 번째 수문을 넘기 위해 미리 상승하세요. 청록색 화살표는 통과 방향입니다. 날개까지 수면 8m와 상한 92m 사이에 유지하세요.
+오른쪽 지도는 전방 약 470m를 보여줍니다. 빨간 선은 좌우 이동 벽, 노란 선은 수문과 다리입니다. 위아래 통과 방향은 상단 안내에서 확인합니다.
+각 구간에서 150점과 속도 보너스(최대 65점)를 받습니다. 자동 비행과 충돌 테스트는 canyon_checks.py로 실행합니다.
+
+### V0.3.1 EXPERT 장애물 회피
 
 G를 누르면 강풍과 난기류가 고정된 코스에서 공중 출발합니다. 다시 G를 누르면 자유비행으로 돌아가고 R로 현재 모드를 재시작합니다.
-첫 장애물은 왼쪽으로 피합니다. 노란 화살표 방향으로 비행하고 화면 상단에서 다음 방향을 확인하세요. 코스 양쪽 벽의 청록색 선 사이에서 기체 전체가 고도 22~98m를 유지해야 합니다. 후진하거나 경계를 벗어나면 실패합니다.
-장애물 16개를 피하면 완주합니다. 꼬리가 각 장애물을 벗어날 때 100점과 속도 보너스(초속 1m당 1점, 최대 60점)를 받습니다.
+첫 장애물은 왼쪽으로 피합니다. 노란색은 고정 장애물, 분홍색은 이동 장애물입니다. 화살표 방향으로 비행하고 화면 상단에서 다음 방향을 확인하세요. 코스 양쪽 벽의 청록색 선 사이에서 기체 전체가 고도 26~92m를 유지해야 합니다. 후진하거나 경계를 벗어나면 실패합니다.
+100초 이내에 장애물 22개(이동식 11개 포함)를 피하면 완주합니다. 꼬리가 각 장애물을 벗어날 때 100점과 속도 보너스(초속 1m당 1점, 최대 60점)를 받습니다.
 
 ## HOTAS One
 USB 연결 전에 PC 모드로 설정하세요. F2를 누르고 중립, 오른쪽, 당기기, 러더 오른쪽, 최소 출력, 최대 출력 순으로 각각 Enter를 누릅니다. 다른 조종축은 중립으로 두세요. 설정은 hotas.json에 저장됩니다. 출력 레버를 현재 출력에 맞추면 연동됩니다. 첫 버튼은 제동입니다. 연결 해제 시 현재 출력이 유지됩니다. W/S로 변경하세요. 장치가 보이지 않으면 Windows joy.cpl에서 인식 여부를 확인하세요.
@@ -58,7 +67,7 @@ Windows x64, Python 3.14 환경에서 소스용 의존성을 설치한 다음 �
 ```powershell
 .\.venv\Scripts\python.exe -m pip install PyInstaller==6.22.3
 .\.venv\Scripts\python.exe build_windows.py
-.\dist\Skybound-v0.3-win64.exe --self-test
+.\dist\Skybound-v0.3.2-win64.exe --self-test
 ```
 
 배포판에는 Python 3.14.2, Panda3D 1.10.16, pygame-ce 2.5.8이 포함됩니다. [pygame-ce 소스 및 라이선스](https://github.com/pygame-community/pygame-ce/tree/2.5.8)
