@@ -1,0 +1,201 @@
+import {FLEET,ROWS,BLOCKS} from './data.js'
+import {Flight,modes,clamp,rad} from './flight.js'
+import {resize,draw} from './scene.js'
+const $=id=>document.getElementById(id)
+const keys=new Set(),down=k=>Number(keys.has(k))
+const names=['경비행기','곡예기','레이싱 프로펠러기','소형 제트기','고출력 제트기']
+let p,view=0,low=false,muted=false,paused=false,audio,sources=[],acc=0,last=0,frames=0,fps=0,elapsed=0,ui=0
+let look=[0,0],stick=null,layout=null,keyboard=false,synced=false,previous=[],phase=0,base=[],profile=[],minimum=[]
+const bar=document.querySelector('footer')
+const meters=['속도 KT','고도 FT','상승 FPM','출력 %','피치 °','롤 °'].map(n=>{
+  let el=document.createElement('div')
+  el.innerHTML='<small>'+n+'</small><b>0</b>';bar.append(el);return el.lastChild
+})
+async function unlock(){
+  if(audio){if(audio.state==='suspended')audio.resume();return}
+  if(!window.AudioContext)return
+  audio=new AudioContext()
+  await audio.resume()
+  await Promise.all(['exhaust','prop','air','valves'].map(async(name,i)=>{
+    try{
+      const res=await fetch('./sounds/'+name+'.wav')
+      const src=audio.createBufferSource(),gain=audio.createGain()
+      src.buffer=await audio.decodeAudioData(await res.arrayBuffer());src.loop=true
+      gain.gain.value=0;src.connect(gain).connect(audio.destination);src.start()
+      sources[i]={src,gain}
+    }catch(e){console.warn(name,e)}
+  }))
+}
+function mix(quiet){
+  if(!audio)return
+  const flow=Math.min(1.4,p.v/55),levels=[.24+.34*p.throttle,.10+.23*p.throttle,flow*flow*(.18+.12*p.gear+.004*p.flap),.07+.055*p.throttle]
+  sources.forEach(({src,gain},i)=>{
+    gain.gain.setTargetAtTime(muted||quiet?0:levels[i]*(view===1?.42:.73),audio.currentTime,.04)
+    src.playbackRate.setTargetAtTime(i===2?.7+.46*flow:p.rpm/1800,audio.currentTime,.05)
+  })
+}
+function reset(mode=0,kind=p?.kind||0){
+  p=new Flight(mode,kind);paused=false;view=0;acc=0;look=[0,0];synced=false;keys.clear()
+  document.querySelectorAll('[data-mode]').forEach(b=>b.classList.toggle('on',+b.dataset.mode===mode))
+  $('choose').textContent=FLEET[kind][0]+' ▾'
+  $('end').hidden=true;ui=0
+}
+const dialog=()=>document.querySelector('dialog[open]')
+function show(id){
+  keys.clear()
+  if(dialog())dialog().close()
+  $(id).showModal()
+}
+function action(k){
+  const mode=['','KeyG','KeyX','KeyE'].indexOf(k)
+  if(mode>0){reset(p.mode===mode?0:mode);return}
+  if(/^Digit[1-5]$/.test(k)){reset(p.mode,+k.slice(-1)-1);return}
+  switch(k){
+    case 'KeyR':reset(p.mode);break
+    case 'KeyP':paused=!paused;keys.clear();break
+    case 'KeyM':muted=!muted;break
+    case 'KeyC':view=(view+1)%3;look=[0,0];break
+    case 'KeyJ':p.toggle();break
+    case 'KeyH':if(p.air)p.targetGear=1-p.targetGear;break
+    case 'KeyF':p.targetFlap=Math.min(30,p.targetFlap+10);break
+    case 'KeyV':p.targetFlap=Math.max(0,p.targetFlap-10);break
+    case 'KeyT':p.trim=0;break
+    case 'KeyB':if(!p.mode)p.weather=(p.weather+1)%3;break
+    case 'KeyN':reset();p.air=true;p.z=450;p.v=55;p.throttle=.415;p.gear=p.targetGear=0;p.toggle();break
+    case 'KeyL':low=!low;resize(low);break
+    case 'Escape':case 'F1':show('guide');break
+  }
+  ui=0
+}
+for(const [id,key] of Object.entries({sound:'KeyM',restart:'KeyR',camera:'KeyC',quality:'KeyL'}))$(id).onclick=()=>action(key)
+$('help').onclick=()=>show('guide')
+$('choose').onclick=()=>{
+  $('choices').replaceChildren()
+  FLEET.forEach(([name],i)=>{
+    let b=document.createElement('button');b.innerHTML='<span>'+(i+1)+'　'+name+'</span><span>'+names[i]+'</span>'
+    b.classList.toggle('current',i===p.kind)
+    b.onclick=()=>{$('menu').close();reset(p.mode,i)}
+    $('choices').append(b)
+  })
+  show('menu')
+}
+$('resume').onclick=()=>{if(p.done)reset(p.mode);else paused=false;ui=0}
+document.querySelectorAll('.close').forEach(b=>b.onclick=()=>b.closest('dialog').close())
+document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>reset(+b.dataset.mode))
+document.querySelectorAll('[data-key]').forEach(b=>{
+  b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);keys.add(b.dataset.key)}
+  b.onlostpointercapture=()=>keys.delete(b.dataset.key)
+})
+window.addEventListener('pointerdown',()=>unlock(),true)
+window.addEventListener('keydown',e=>{
+  if(e.metaKey||e.ctrlKey||e.altKey)return
+  unlock()
+  if(dialog()){
+    if(e.code==='Enter'&&$('setup').open){e.preventDefault();if(!e.repeat)record()}
+    return
+  }
+  if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','PageUp','PageDown','Space','F1'].includes(e.code))e.preventDefault()
+  if(!e.repeat){keys.add(e.code);action(e.code)}
+})
+window.addEventListener('keyup',e=>keys.delete(e.code))
+window.addEventListener('blur',()=>{keys.clear();if(p.t>0&&(p.air||p.v>0)){paused=true;mix(true)}})
+window.addEventListener('resize',()=>resize(low))
+window.addEventListener('contextmenu',e=>e.preventDefault())
+window.addEventListener('pointermove',e=>{if(e.buttons&2)look=[(.5-e.clientX/innerWidth)*2.4,(.5-e.clientY/innerHeight)*1.2]})
+window.addEventListener('pointerup',e=>{if(e.button===2)look=[0,0]})
+const prompts=['조종간과 러더를 중립에 두세요.','스틱을 오른쪽 끝까지 미세요.','스틱을 끝까지 당기세요.','러더를 오른쪽 끝까지 돌리세요.','스로틀을 최저로 내리세요.','스로틀을 최고로 올리세요.']
+const deviceKey=()=> 'skybound.pad.'+stick.id+'.'+stick.axes.length
+$('calibrate').onclick=()=>{
+  if(!stick){$('device').textContent='장치 미감지 · 연결 후 조이스틱 버튼을 누르세요.';return}
+  phase=0;profile=[];$('prompt').textContent=prompts[0];show('setup')
+}
+$('keyboard').onclick=()=>{keyboard=!keyboard;synced=false}
+function record(){
+  if(!stick)return
+  const axes=Array.from(stick.axes)
+  if(!phase)base=axes
+  else if(phase===4)minimum=axes
+  else{
+    const ref=phase===5?minimum:base
+    const [idx]=axes.map((v,i)=>i).filter(i=>!profile.some(a=>a[0]===i)).sort((i,j)=>Math.abs(axes[j]-ref[j])-Math.abs(axes[i]-ref[i]))
+    if(idx===undefined||Math.abs(axes[idx]-ref[idx])<.45){$('prompt').textContent=prompts[phase]+' 축 이동량 부족';return}
+    profile.push([idx,ref[idx],axes[idx]])
+  }
+  if(++phase===6){
+    layout=profile;keyboard=synced=false
+    try{localStorage.setItem(deviceKey(),JSON.stringify(profile))}catch{}
+    $('setup').close()
+  }else $('prompt').textContent=prompts[phase]
+}
+$('record').onclick=record
+function poll(){
+  const next=Array.from(navigator.getGamepads?.()||[]).find(g=>g&&g.axes.length>=4&&/hotas|t.flight|thrustmaster|044f/i.test(g.id))||null
+  if(next?.id!==stick?.id||next?.index!==stick?.index){
+    stick=next;layout=null;synced=false;previous=[]
+    if(!stick)$('setup').close()
+    else try{layout=JSON.parse(localStorage.getItem(deviceKey()))}catch{}
+  }
+  stick=next
+  const btn=i=>!!stick?.buttons[i]?.pressed
+  if(!stick||!layout||keyboard||dialog())return [0,0,0,false,0]
+  const a=layout.map(([i,lo,hi])=>(stick.axes[i]-lo)/(hi-lo))
+  const dead=v=>clamp(Math.sign(v)*Math.max(0,Math.abs(v)-.11)/.89,-1,1)
+  const map={1:'KeyF',2:'KeyV',5:'KeyH',6:'KeyC',7:'KeyJ'}
+  for(const i in map){if(btn(i)&&!previous[i])action(map[i]);previous[i]=btn(i)}
+  if(Math.abs(a[3]-p.throttle)<.05)synced=true
+  if(!paused&&!p.done&&synced)p.throttle=clamp(a[3])
+  return [dead(a[0]),dead(a[1]),dead(a[2]),btn(0),Number(btn(3))-Number(btn(4))]
+}
+function hud(){
+  const num=n=>Math.round(n)
+  const pad=stick&&!keyboard?(layout?'HOTAS'+(synced?'':' · 출력 맞춤'):'HOTAS · 조작법에서 설정'):'키보드'
+  $('readout').innerHTML='<b class="teal">'+pad+'　'+fps+' FPS</b><br>HDG '+String((num(p.h)%360+360)%360).padStart(3,'0')+'°　'+p.g.toFixed(1)+' G<br>기어 '+(p.gear>.999?'내림':p.gear<.001?'접힘':'작동 중')+'　플랩 '+num(p.flap)+'°<br>바람 '+['없음','약풍','강풍'][p.weather]+'　'+(p.acro?'ACRO':'NORMAL')
+  $('keyboard').textContent=keyboard?'HOTAS 사용':'키보드 전용'
+  $('device').textContent=stick?stick.id+' · '+(layout?'설정됨':'축 설정 필요'):'PC 모드로 HOTAS 연결 후 버튼을 누르세요.'
+  $('axes').textContent=stick&&$('setup').open?Array.from(stick.axes,v=>v.toFixed(2)).join('  '):''
+  $('quality').textContent=low?'기본 화질':'저사양 전환'
+  $('sound').textContent=muted?'소리 꺼짐':'소리 켜짐'
+  $('camera').textContent=['추적','조종석','외부'][view]
+  bar.classList.toggle('cabin',view===1)
+  ;[p.v*1.944,p.z*3.281,p.vs*196.85,p.throttle*100,p.pitch,p.bank].forEach((v,i)=>meters[i].textContent=num(v))
+  let tip=!p.air?(p.landed?'착륙 성공 · S 출력 감소 + Space 제동':p.v<30?'W 가속　·　61 kt에서 ↓ 당기기　·　N 공중 출발':'↓ 약 1초 당겨 이륙'):(p.v<24?'실속 위험 · W 가속':p.gear<1&&p.z<18&&p.vs<0?'H 랜딩기어 내림':'')
+  if(p.acro&&!p.mode)tip='ACRO　·　착륙 전 수평 자세에서 J로 해제'
+  if(matchMedia('(pointer:coarse)').matches&&!p.air)tip='출력 ＋ 길게　·　61 kt에서 ↓'
+  $('tip').textContent=p.done||paused?'':tip
+  $('shade').style.opacity=p.black
+  $('bonus').textContent=p.t<p.until?p.note:''
+  $('goal').innerHTML=''
+  if(p.mode&&!p.done){
+    const ob=p.obstacle(p.i),after=p.i+1<p.total?p.obstacle(p.i+1).label:'결승'
+    const time=p.mode===3?((p.y+920)/1000).toFixed(2)+' km':(p.time-p.t).toFixed(1)+' s'
+    const count=p.mode===3?p.i:p.i+'/'+p.total
+    $('goal').innerHTML=ob.label+'　'+Math.max(0,num(ob.y-p.y))+' m　·　'+time+'<small>'+count+'　'+num(p.score)+' 점　|　다음 '+after+'</small>'
+  }
+  $('end').hidden=!p.done&&!paused
+  if(!$('end').hidden){
+    $('end').querySelector('h2').textContent=p.done||'일시정지'
+    $('end').querySelector('p').textContent=modes[p.mode]+'　'+num(p.score)+' 점　'+p.t.toFixed(1)+' s'
+    $('resume').textContent=p.done?'다시 도전 (R)':'계속 (P)'
+  }
+}
+function frame(now){
+  const dt=Math.min(.1,(now-last)/1000);last=now
+  frames++;elapsed+=dt
+  if(elapsed>=.6){fps=Math.round(frames/elapsed);frames=elapsed=0}
+  const pad=poll(),stop=paused||!!p.done||!!dialog()
+  if(!stop){
+    acc+=dt
+    while(acc>=1/120){
+      const power=down('KeyW')-down('KeyS')
+      if(power)synced=false
+      p.step(1/120,[down('ArrowRight')-down('ArrowLeft')||pad[0],down('ArrowDown')-down('ArrowUp')||pad[1],down('KeyD')-down('KeyA')||pad[2],p.throttle+power*.38/120,down('Space')||pad[3],down('PageUp')-down('PageDown')+pad[4]])
+      acc-=1/120
+    }
+  }
+  ui-=dt
+  if(ui<=0){hud();mix(stop);ui=.075}
+  draw(p,view,look)
+  requestAnimationFrame(frame)
+}
+reset();resize(low);draw(p,0,look);$('loading').textContent=''
+requestAnimationFrame(frame)

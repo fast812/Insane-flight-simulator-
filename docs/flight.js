@@ -1,0 +1,146 @@
+import {BLOCKS,MOTION,ROWS,FLEET} from './data.js'
+import {Quaternion,Euler,Vector3} from './three.module.min.js'
+export const rad=Math.PI/180, clamp=(v,a=0,b=1)=>Math.min(b,Math.max(a,v))
+const {sin,cos,abs,max,min,exp}=Math
+export function river(y){
+  const u=clamp((y+920)/170,0,ROWS.length),i=min(ROWS.length-1,Math.floor(u))
+  const [a,w]=ROWS[i-1]||[0,60],[b,v]=ROWS[i]
+  return [a+(b-a)*(u-i),w+(v-w)*(u-i)]
+}
+export const modes=['자유비행','EXPERT','CRAZY','ENDLESS']
+export class Flight{
+  constructor(mode=0,kind=0){
+    this.mode=mode;this.kind=kind;this.stats=FLEET[kind]
+    this.x=0;this.y=-920;this.z=mode===2?48:mode?58:0
+    this.air=!!mode;this.v=mode?45:0;this.vs=this.h=this.pitch=this.bank=this.t=0
+    this.gear=this.targetGear=mode?0:1;this.flap=this.targetFlap=this.trim=0
+    this.throttle=mode?.415:0;this.rpm=720+1980*this.throttle
+    this.r=this.e=this.rudder=0;this.g=1;this.black=0
+    this.weather=mode?2:1;this.wind=0;this.acro=false
+    this.q=new Quaternion();this.rot=new Euler(0,0,0,'YXZ');this.f=new Vector3()
+    this.time=mode===1?100:mode===2?102:Infinity
+    this.total=[0,BLOCKS.length,ROWS.length,Infinity][mode]
+    this.i=this.score=this.combo=this.until=0;this.gap=Infinity
+    this.done='';this.note='';this.rows=new Map()
+    if(mode===3){this.next=-920;this.cx=0;this.extend()}
+  }
+  extend(){
+    for(let j=this.i;j<this.i+8;j++)if(!this.rows.has(j)){
+      let level=min(1,j/45)
+      this.next+=240-65*level;this.cx=clamp(this.cx+(Math.random()>.5?1:-1)*(15+9*Math.random()),-35,35)
+      this.rows.set(j,[this.next,this.cx,34-13*level,Math.floor(Math.random()*6),Math.random()*6])
+    }
+    this.rows.delete(this.i-3)
+  }
+  // Shared obstacle coordinates for display and collision: x, forward, altitude, half extents and roll.
+  obstacle(i){
+    if(this.mode===1){
+      let [y,a,b,l,u]=BLOCKS[i], [x,z,s]=MOTION[i]||[0,0,0],w=sin(this.t*s+i)
+      return {y,label:l?'아래로':u<92?'위로':a===-68?'오른쪽':b===68?'왼쪽':'양옆',boxes:[[(a+b)/2+x*w,y,(l+u)/2+z*w,(b-a)/2,10,(u-l)/2,0]]}
+    }
+    if(this.mode===2){
+      const [x,w,k,h]=ROWS[i],y=-920+170*(i+1),wave=sin(this.t*(1.2+.11*(i%5))+i*1.9)
+      let a=x-w-25,b=x+w+25,l=0,u=113
+      if(k==='L') a=x+h+(i<8?6:9)*wave
+      if(k==='R') b=x+h+(i<8?6:9)*wave
+      if(k==='B'){l=h;u=110}
+      if(k==='D'){l=9*wave;u=h+l}
+      return {y,label:({L:'왼쪽',R:'오른쪽',B:'다리 아래',D:'수문 위'})[k],boxes:[[(a+b)/2,y,(l+u)/2,(b-a)/2,7,(u-l)/2,0]]}
+    }
+    let [y,x,w,k,phase]=this.rows.get(i),wave=sin(phase+this.t*(1+min(i,50)*.015))
+    if(k===4)x+=7*wave
+    const a=x-w,b=x+w,d=k===0?30:6,z=k===3?11*wave:0
+    const boxes=[[(a-80)/2,y,55,(a+80)/2,d,60,0],[(80+b)/2,y,55,(80-b)/2,d,60,0]]
+    if(k===1)boxes.push([x,y,111-(this.t*23+phase*20)%132,6,6,6,0])
+    else if(k===2)boxes.push([x,y,56,w,2,1.5,this.t*48*rad+phase])
+    else if(k===5)boxes.push([x,y,94-24*clamp(1.5-abs((this.t*.4+phase)%3-1.5)),w,6,17,0])
+    else boxes.push([x,y,9+z,w,d,22,0],[x,y,103+z,w,d,22,0])
+    return {y,label:['터널','낙석','회전 날개','리프트','이동문','붕괴 다리'][k],boxes,x}
+  }
+  toggle(){
+    if(!this.air||this.done)return
+    if(this.acro&&(abs(this.bank)>75||abs(this.pitch)>25))return
+    this.acro=!this.acro
+    this.q.setFromEuler(this.rot.set(this.pitch*rad,-this.h*rad,-this.bank*rad,'YXZ'))
+  }
+  step(dt,input){
+    if(this.done)return
+    const [r,e,y,t,brake,tr]=input
+    this.t+=dt
+    this.trim=clamp(this.trim+tr*4*dt,-10,10)
+    let u=this.t,amp=[0,.25,1][this.weather],gust=amp*(sin(2.1*u)+.55*sin(4.7*u))
+    this.wind=[0,1.2,4][this.weather]+gust
+    let vert=amp*(1.6*sin(1.8*u)+.65*sin(5.7*u))
+    this.throttle=clamp(t);this.rpm+=(720+1980*this.throttle-this.rpm)*(1-exp(-2.8*dt))
+    this.gear+=clamp(this.targetGear-this.gear,-dt/3,dt/3)
+    this.flap+=clamp(this.targetFlap-this.flap,-10*dt,10*dt)
+    let f=1-exp(-6*dt)
+    this.r+=(r-this.r)*f;this.e+=(e-this.e)*f;this.rudder+=(y-this.rudder)*f
+    this.black=clamp(this.black+dt*(abs(this.g)>6?.65:-.85),0,.82)
+    const [,cap,power,rate]=this.stats, v=this.v,old=this.y
+    if(this.acro){
+      const auth=clamp(v/32,.2),pr=(this.e*52*rate+this.trim)*auth
+      const turn=this.rot.set(pr*rad*dt,-this.rudder*32*rad*dt,-this.r*145*rate*auth*rad*dt,'YXZ')
+      this.q.multiply(new Quaternion().setFromEuler(turn)).normalize()
+      this.rot.setFromQuaternion(this.q,'YXZ')
+      this.pitch=this.rot.x/rad;this.bank=-this.rot.z/rad;this.h=-this.rot.y/rad
+      this.g=this.f.set(0,1,0).applyQuaternion(this.q).y+v*pr*rad/9.81
+      this.f.set(0,0,-1).applyQuaternion(this.q)
+      this.v=clamp(v+dt*(power*(this.throttle-(v/cap)**2)-5*this.f.y-.02*abs(this.g)-this.gear*.65-this.flap*.025),0,cap)
+      this.vs=this.v*this.f.y+vert-max(0,28-v)*.9
+      this.x+=(this.v*this.f.x+this.wind)*dt;this.y-=this.v*this.f.z*dt
+    }else{
+      const air=this.air,up=air?this.vs-vert:0,gamma=Math.atan2(up,max(v,1)),auth=clamp((v/30)**2)
+      this.bank=clamp(this.bank+dt*((air?52*rate*this.r*auth+3*gust:0)-this.bank*(air?.32:6)),-78,78)
+      this.pitch=clamp(this.pitch+dt*((24*rate*this.e+this.trim)*auth-this.pitch-1.3*max(0,(this.alpha||0)-15)),air?-32:0,air?26:24)
+      this.alpha=this.pitch-gamma/rad
+      const q=.5*1.225*exp(-this.z/8500)*(v*v+up*up)*16.2/1030*(this.kind?min(1,(46/max(1,v))**2):1)
+      const cl=clamp(.49+.092*this.alpha+.018*this.flap,-1.15,1.65+.015*this.flap)*max(.32,1-.065*max(0,abs(this.alpha)-15))
+      const lift=q*cl,drag=q*(.035+.014*this.gear+.055*cl*cl+.000085*this.flap**2+.01*max(0,abs(this.alpha)-15))
+      const thrust=power*(this.rpm-720)/1980*(this.kind?1-.83*(v/cap)**2:1/(1+(v/56)**2))
+      this.g=lift/9.81
+      const normal=lift*cos(this.bank*rad)
+      let az=normal*cos(gamma)-drag*sin(gamma)+thrust*sin(this.pitch*rad)-9.81
+      let ax=thrust*cos(this.pitch*rad)-drag*cos(gamma)-normal*sin(gamma)
+      if(!air){ax-=.32+6*brake;if(this.pitch<2)az=min(0,az)}
+      this.vs+=az*dt;this.v=clamp(v+dt*ax,0,this.kind?cap:105)
+      this.h+=dt*(this.rudder*(air?8:22)*clamp(v/7)+lift*sin(this.bank*rad)/max(19,v)/rad)
+      this.x+=(v*sin(this.h*rad)+this.wind*clamp(this.z/8))*dt;this.y+=v*cos(this.h*rad)*dt
+    }
+    this.z+=this.vs*dt
+    if(this.z<=0){
+      this.z=0
+      if(this.acro||this.gear<.999||abs(this.x)>32||abs(this.y)>1060||(this.air&&(this.vs< -3.6||abs(this.bank)>12||this.pitch< -7||v>45)))this.done='착륙 실패'
+      if(this.air)this.landed=true
+      this.air=false;this.vs=0
+    }else{this.air=true;this.landed=false}
+    if(this.mode&&!this.done)this.check(old,dt)
+  }
+  check(old,dt){
+    const span=5.8*this.stats[4],w=this.acro?max(1.45,span*abs(cos(this.bank*rad))):span
+    const h=max(2,1+span*abs(sin(this.bank*rad))),z=this.z+1.4
+    const [cx,width]=this.mode===2?river(this.y):[0,this.mode===1?68:80]
+    if(this.t>this.time)this.done='시간 초과'
+    else if(abs(this.x-cx)+w>width||old>this.y||z+h>(this.mode===3?105:92)||z-h<(this.mode===1?26:8))this.done='코스 이탈'
+    if(this.done)return
+    const {y,boxes}=this.obstacle(this.i)
+    for(let [x,_,alt,a,d,b,angle] of boxes){
+      if(this.y+2.7<y-d||this.y-4.6>y+d)continue
+      const c=cos(angle),s=sin(angle),u=this.x-x,v=z-alt
+      const gap=max(abs(u*c-v*s)-a-abs(c)*w-abs(s)*h,abs(u*s+v*c)-b-abs(s)*w-abs(c)*h,abs(u)-w-a*abs(c)-b*abs(s),abs(v)-h-a*abs(s)-b*abs(c))
+      if(gap<=0){this.done='장애물 충돌';return}
+      this.gap=min(this.gap,gap);this.inverted||=abs(this.bank)>150
+    }
+    if(this.mode===2&&z-h<11&&this.v>30)this.score+=50*dt
+    if(this.y>y+Math.max(...boxes.map(b=>b[4]))+4.6){
+      const bonus=this.gap<1?500:this.gap<2?300:this.gap<5?100:0
+      this.combo=bonus?min(5,this.combo+1):0
+      const earned=(this.mode===1?100:150)+Math.round(min(this.v,65))+bonus*this.combo+(this.inverted?1000:0)
+      this.score+=earned;this.note=(bonus?'NEAR MISS ×'+this.combo+'   ':'')+(this.inverted?'배면   ':'')+'+'+earned
+      this.until=this.t+1.35;this.gap=Infinity;this.inverted=false
+      this.i++
+      if(this.mode===3)this.extend()
+      if(this.i===this.total)this.done='완주 성공'
+    }
+  }
+}

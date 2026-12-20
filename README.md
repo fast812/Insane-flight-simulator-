@@ -1,5 +1,11 @@
 # Insane-flight-simulator-
 
+## [✈ Skybound 웹에서 바로 플레이](https://fast812.github.io/Insane-flight-simulator-/)
+
+설치와 로그인 없이 WebGL 지원 브라우저에서 실행합니다. W로 가속해 61 kt를 넘기고 ↓로 이륙하세요. N은 공중 연습, G는 EXPERT, X는 CRAZY, E는 ENDLESS입니다. P로 일시정지하고 R로 재시작합니다. 프레임이 낮으면 L을 누르세요.
+
+HOTAS One은 PC 모드로 연결한 후 버튼을 누르고 **조작법 → HOTAS 축 설정**에서 보정하세요. 브라우저가 장치를 인식해야 하며 보정값은 해당 브라우저에 저장됩니다. 웹용 조종석은 간소화된 계기판을 사용합니다. 그래픽 엔진은 [Three.js](docs/three.LICENSE.txt)입니다.
+
 ## Skybound V1.0
 
 **[V1.0 Windows 64비트 EXE 다운로드](https://github.com/fast812/Insane-flight-simulator-/releases/download/v1.0.0/Skybound-win64.exe)** · [SHA-256](https://github.com/fast812/Insane-flight-simulator-/releases/download/v1.0.0/SHA256SUMS.txt)

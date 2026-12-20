@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Skybound · Flight Club</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#193955;color:#fff;font:15px "Malgun Gothic",sans-serif;overflow:hidden;user-select:none;touch-action:none}
+canvas,#shade{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
+#shade{background:radial-gradient(transparent 13%,#000);opacity:0}
+button{font:inherit;font-weight:700;color:inherit;cursor:pointer;border:none;border-radius:9px;background:none;padding:11px 15px}
+button:hover{background:#ffffff23}button.on,.primary{color:#092f36;background:#75f8d1}
+.glass,dialog{background:#0a1f35e8;border:1px solid #ffffff32;box-shadow:0 7px 28px #00112529;border-radius:14px}
+header,nav,footer,.row{display:flex;align-items:center;gap:6px}header{position:fixed;top:20px;left:2%;right:2%;justify-content:space-between}
+nav,.row{padding:5px}nav{font:13px Arial,sans-serif}
+#brand{font:italic 900 23px Arial;letter-spacing:1.5px;color:#fff;padding:12px 18px}
+#brand i,.teal{color:#75f8d1}small{display:block;font-size:11px;letter-spacing:1px;color:#b7cedd;font-weight:600}
+#readout{position:fixed;left:2%;top:100px;padding:13px 18px;line-height:1.9;font-size:13px}
+#goal,#tip,#bonus{position:fixed;left:50%;transform:translateX(-50%);text-align:center;white-space:nowrap}
+#goal{top:99px;padding:10px 22px;font:700 17px Arial,sans-serif;line-height:1.5}
+#bonus{top:28%;color:#ffdc80;font:bold 25px Arial;text-shadow:0 2px 5px #102531}
+#tip{bottom:134px;padding:10px 18px;color:#ffe4a3;font-size:14px}
+#tip:empty,#goal:empty{display:none}
+footer{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);padding:13px 10px;gap:0}
+footer div{padding:2px 20px;text-align:center;min-width:118px;border-right:1px solid #ffffff25}
+footer div:last-child{border:none}footer b{font:600 25px Consolas,monospace;display:block;margin-top:5px}
+footer.cabin{background:#142132;bottom:0;border-radius:25px 25px 0 0}
+footer.cabin div{border:4px solid #4a6171;border-radius:100%;min-width:112px;height:112px;padding:27px 0;background:#101c29;margin:3px}
+#end{position:fixed;left:50%;top:45%;transform:translate(-50%,-50%);padding:24px 42px;text-align:center}
+dialog{color:white;width:min(610px,94vw);max-height:86vh;padding:25px;background:#0c233b;user-select:text;touch-action:pan-y}
+dialog::backdrop{background:#0c203e70;backdrop-filter:blur(5px)}
+h2{margin:0 0 18px}p{line-height:1.8;color:#d2e1ec}
+#choices button{display:flex;width:100%;justify-content:space-between;margin-bottom:5px;background:#ffffff0d}
+#choices button:hover{background:#256270}#choices button.current{color:#75f8d1}
+#touch{display:none}#touch button{background:#122d47b3;font-size:17px;padding:12px 18px}
+#touch button:active{background:#258e88}
+@media(max-width:1080px){#brand{font-size:16px;padding:10px}button{padding:10px}header{top:10px}.row,nav{gap:2px;font-size:12px}#goal{top:75px}#readout{top:75px;font-size:11px}}
+@media(max-width:840px){#brand,#readout{display:none}header{justify-content:center;flex-wrap:wrap}.row,nav{padding:2px}button{padding:7px}#goal{top:64px;font-size:13px;padding:5px 10px}footer div,footer.cabin div{padding:0 8px;min-width:0;height:auto;border:0;margin:0}footer b{font-size:17px}small{font-size:9px}footer{padding:7px;bottom:5px}#tip{bottom:70px;font-size:11px;max-width:95%;white-space:normal}}
+@media(max-width:600px){#goal{top:102px}footer div:nth-child(n+5){display:none}#tip{bottom:165px}}
+@media(pointer:coarse){#touch{display:flex;position:fixed;left:2%;right:2%;bottom:65px;justify-content:space-between;pointer-events:none}#touch div{text-align:center;pointer-events:auto}#tip{pointer-events:none}}
+</style>
+</head>
+<body>
+<canvas></canvas><div id="shade"></div>
+<header>
+<div id="brand" class="glass"><i>✈</i> SKYBOUND</div>
+<nav class="glass" id="modes"><button data-mode="0">자유비행</button><button data-mode="1">EXPERT</button><button data-mode="2">CRAZY</button><button data-mode="3">ENDLESS</button></nav>
+<div class="row glass"><button id="choose">기체</button><button id="camera">시점</button><button id="sound">소리</button><button id="restart">재시작</button><button id="help">조작법</button></div>
+</header>
+<div class="glass" id="readout"></div><div class="glass" id="goal"></div><div id="bonus"></div><div class="glass" id="tip"></div>
+<footer class="glass"></footer>
+<section id="touch"><div><button data-key="KeyW">출력 ＋</button><br><button data-key="KeyS">출력 −</button></div><div><button data-key="ArrowUp">↑</button><br><button data-key="ArrowLeft">←</button> <button data-key="ArrowDown">↓</button> <button data-key="ArrowRight">→</button></div></section>
+<div id="end" class="glass" hidden><h2></h2><p></p><button class="primary" id="resume">계속</button></div>
+<dialog id="menu"><h2>기체 선택</h2><div id="choices"></div><p>기체를 바꾸면 현재 비행을 다시 시작합니다.</p><button class="primary close">닫기</button></dialog>
+<dialog id="guide"><h2>비행 안내</h2>
+<p><b class="teal">활주로 출발</b>　W로 출력을 올려 61 kt를 넘기고 ↓를 약 1초 당기세요. 공중에서 시작하려면 N 또는 상단의 도전 모드를 선택하세요.</p>
+<p>↑ ↓ 기수 내림·올림　← → 롤　A D 러더　W S 출력<br>Space 브레이크　H 랜딩기어　F V 플랩　PgUp PgDn 트림　T 트림 초기화　B 바람<br>C 시점　마우스 오른쪽 드래그로 조종석 시선 이동<br>N 곡예 연습　J 곡예 전환 (착륙 전 수평에서 해제)<br>1–5 기체　P 일시정지　R 재시작　M 소리　L 저사양<br>G EXPERT　X CRAZY　E ENDLESS　같은 모드 키로 자유비행 복귀</p>
+<p>왼쪽·오른쪽 표시는 피할 방향입니다. 장애물 가까이 통과하면 추가 점수를 받습니다. CRAZY에서는 강물 위에서 92 m 아래를 유지하세요.</p>
+<p id="device">PC 모드로 HOTAS를 연결하고 버튼을 누르세요.</p>
+<button id="calibrate">HOTAS 축 설정</button><button id="keyboard">키보드 전용</button><button id="quality">저사양 전환</button><button class="primary close">닫기</button></dialog>
+<dialog id="setup"><h2>HOTAS 설정</h2><p id="prompt"></p><p id="axes"></p><button class="primary" id="record">기록</button><button class="close">취소</button></dialog>
+<div id="loading" style="position:fixed;top:42%;width:100%;text-align:center">비행장 준비 중…</div>
+<script>window.addEventListener('error',e=>{document.getElementById('loading').textContent='게임 시작 오류 · '+(e.message||'새로고침 후 다시 시도하세요')})</script>
+<script type="module" src="./app.js"></script>
+</body></html>
