@@ -1,4 +1,4 @@
-import {Pursuit} from './pursuit.js'
+import {Volley} from './volley.js'
 import {BLOCKS,MOTION,ROWS,FLEET} from './data.js'
 import {Quaternion,Euler,Vector3} from './three.module.min.js'
 import {hull,clearance} from './hull.js'
@@ -16,7 +16,7 @@ export const boostMax=100, boostDuration=3
 export class Flight{
   constructor(mode=0,kind=0){
     this.endless=mode===3||mode===4
-    this.pursuit=mode===4?new Pursuit():null
+    this.volley=mode===4?new Volley():null
     this.mode=mode;this.kind=kind;this.stats=FLEET[kind]
     this.body=hull(kind,this.stats[4])
     this.focusCharge=0;this.focus=0
@@ -32,7 +32,7 @@ export class Flight{
     this.total=[0,BLOCKS.length,ROWS.length,Infinity,Infinity][mode]
     this.i=this.score=this.combo=this.until=0;this.gap=Infinity
     this.done='';this.note='';this.rows=new Map();this.over=0
-    if(this.endless){this.next=-920;this.cx=0;this.extend()}
+    if(mode===3){this.next=-920;this.cx=0;this.extend()}
   }
   extend(){
     for(let j=this.i;j<this.i+8;j++)if(!this.rows.has(j)){
@@ -107,7 +107,7 @@ export class Flight{
     let f=1-exp(-6*dt)
     this.r+=(r-this.r)*f;this.e+=(e-this.e)*f;this.rudder+=(y-this.rudder)*f
     this.black=clamp(this.black+dt*(abs(this.g)>6?.65:-.85),0,.82)
-    const [,cap,power,rate]=this.stats, v=this.v,old=this.y
+    const [,cap,power,rate]=this.stats, v=this.v,old=this.y,oldX=this.x
     const limit=this.acro||this.kind?cap:105
     const extra=this.boost>0?7+power*.6:0
     // Let excess speed bleed off after boost instead of snapping to the cap.
@@ -152,7 +152,7 @@ export class Flight{
       this.air=false;this.vs=0
     }else{this.air=true;this.landed=false}
     if(this.mode&&!this.done)this.check(old,dt)
-    if(this.pursuit&&!this.done)this.pursuit.step(this,dt,this.y-old)
+    if(this.volley&&!this.done)this.volley.step(this,dt,this.y-old,this.x-oldX)
   }
   check(old,dt){
     const z=this.z+1.4
@@ -177,7 +177,7 @@ export class Flight{
     else if(bottom<=(this.mode===1?0:8))this.done=this.mode===1?'지면 충돌':'수면 충돌'
     else if(old>this.y)this.done='역방향 비행'
     else if(this.over>=grace-1e-9)this.done='고도 제한 초과'
-    if(this.done)return
+    if(this.done||this.volley)return
     const {y,boxes}=this.obstacle(this.i)
     for(let [x,_,alt,a,d,b,angle] of boxes){
       if(this.y+front<y-d||this.y-back>y+d)continue

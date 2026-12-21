@@ -1,6 +1,6 @@
 import * as T from './three.module.min.js'
-import {exhaust,updateEffects} from './boost-fx.js?v=9'
-import {river,rad,clamp,ceiling} from './flight.js?v=9'
+import {exhaust,updateEffects} from './boost-fx.js?v=10'
+import {river,rad,clamp,ceiling} from './flight.js?v=10'
 import {FLEET} from './data.js'
 const {sin,cos,PI}=Math
 const scene=new T.Scene(),cam=new T.PerspectiveCamera(56,1,.08,14000)
@@ -189,6 +189,7 @@ function updateCourse(p){
   const j=Math.floor(p.y/340)
   for(const [id,g] of sections)if(id<j-1||id>j+4){clear(g);sections.delete(id)}
   for(let id=j-1;id<=j+4;id++)if(!sections.has(id))walls(p.mode,id)
+  if(p.volley)return
   for(const [id,g] of obstacles)if(id<p.i-1){clear(g);obstacles.delete(id)}
   for(let id=Math.max(0,p.i-1);id<Math.min(p.total,p.i+7);id++){
     const {boxes}=p.obstacle(id)
@@ -233,38 +234,37 @@ export function draw(p,view,look){
     cam.lookAt(hero.position.clone().addScaledVector(dir,view===2?0:7))
     if(!view&&!p.acro)cam.rotateZ(-p.bank*rad*.1)
   }
-  displayChase(p)
+  displayVolley(p)
   dome.position.copy(cam.position);renderer.render(scene,cam)
 }
 
-// Pool the three possible pursuers and their short-lived impacts.
-const chasePool=Array.from({length:3},()=>{
+// The red rings are HUD markers. Only the physical missile can hit the plane.
+const incoming=Array.from({length:3},()=>{
   const body=group()
-  box(body,0,0,1.1,.32,.32,1.3,0xe8e9ee,ball)
-  box(body,0,0,.23,.32,.32,.51,0xff3024,ball)
-  box(body,0,0,1.96,1.5,.09,.68,0xda2518)
-  box(body,0,0,1.96,.09,1.5,.68,0xda2518)
-  const flare=box(body,0,0,3,.23,.23,1.2,0xffb019,ball)
+  box(body,0,0,0,.46,.46,1.85,0xf6f2df,ball)
+  const nose=box(body,0,0,1.45,.36,.36,.53,0xff3024,ball)
+  nose.material=new T.MeshBasicMaterial({color:0xff3415,fog:false})
+  box(body,0,0,-1.15,1.85,.11,.73,0xd72813)
+  box(body,0,0,-1.15,.11,1.85,.73,0xd72813)
+  const flare=box(body,0,0,-4,.25,.25,3,0xffb019,ball)
   flare.material=new T.MeshBasicMaterial({color:0xffb22e})
-  const blast=new T.Mesh(ball,new T.MeshBasicMaterial({color:0xff9130,transparent:true,depthWrite:false}))
-  scene.add(blast)
-  return {body,blast,flare}
+  const marker=new T.Mesh(new T.RingGeometry(.87,1,48),new T.MeshBasicMaterial({
+    color:0xff3420,transparent:true,depthWrite:false,depthTest:false,fog:false,side:T.DoubleSide
+  }))
+  marker.renderOrder=10;scene.add(marker)
+  return {body,marker,flare}
 })
-function displayChase(p){
-  for(let i=0;i<3;i++){
-    const {body,blast,flare}=chasePool[i]
-    const m=p.pursuit?.live[i],b=p.pursuit?.bursts[i]
-    body.visible=!!m;blast.visible=!!b
-    if(m){
-      body.position.set(m.x,m.z,-m.y)
-      flare.scale.z=1.4+.32*sin(p.t*47+i)
-    }
-    if(b){
-      const t=(p.t-b.t)/.65
-      blast.position.set(b.x,b.z,-b.y)
-      blast.scale.setScalar(1+8*Math.sqrt(t))
-      blast.material.opacity=1-t
-      blast.material.color.setRGB(1,.8*(1-t),.1)
-    }
+function displayVolley(p){
+  for(let i=0;i<incoming.length;i++){
+    const {body,marker,flare}=incoming[i],m=p.volley?.live[i]
+    body.visible=!!m
+    marker.visible=!!m&&m.y>p.y+3
+    if(!m)continue
+    body.position.set(m.x,m.z,-m.y)
+    flare.scale.z=3+.45*sin(p.t*47+i)
+    marker.position.copy(body.position)
+    marker.quaternion.copy(cam.quaternion)
+    marker.scale.setScalar(Math.max(2.2,(m.y-p.y)*.017))
+    marker.material.opacity=.78+.2*sin(12*p.t)
   }
 }

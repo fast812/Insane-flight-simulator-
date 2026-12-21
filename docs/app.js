@@ -1,7 +1,7 @@
 import {FLEET,ROWS,BLOCKS} from './data.js'
-import {Flight,modes,clamp,rad,ceiling,grace,boostMax,boostDuration,focusDelay,focusDuration} from './flight.js?v=9'
-import {resize,draw} from './scene.js?v=9'
-import {intensity} from './boost-fx.js?v=9'
+import {Flight,modes,clamp,rad,ceiling,grace,boostMax,boostDuration,focusDelay,focusDuration} from './flight.js?v=10'
+import {resize,draw} from './scene.js?v=10'
+import {intensity} from './boost-fx.js?v=10'
 const $=id=>document.getElementById(id)
 const keys=new Set(),down=k=>Number(keys.has(k))
 const names=['경비행기','곡예기','레이싱 프로펠러기','소형 제트기','고출력 제트기']
@@ -45,9 +45,9 @@ function mix(quiet){
   if(!audio)return
   const flow=Math.min(1.4,p.v/55),levels=[.24+.34*p.throttle,.10+.23*p.throttle,flow*flow*(.18+.12*p.gear+.004*p.flap),.07+.055*p.throttle]
   const kick=intensity(p.boost),volume=muted||quiet?0:view===1?.42:.73
-  if(p.pursuit){
-    const near=p.pursuit.nearest(p)
-    const urgent=near&&near.d<30
+  if(p.volley){
+    const near=p.volley.live[0]
+    const urgent=near&&near.y-p.y<120
     const beep=near&&p.t%(urgent?.24:.68)<.12
     tone.frequency.setTargetAtTime(urgent?1150:770,audio.currentTime,.01)
     alarm.gain.setTargetAtTime(beep?volume*.14:0,audio.currentTime,.012)
@@ -188,26 +188,6 @@ function poll(){
   if(!paused&&!p.done&&synced)p.throttle=clamp(a[3])
   return [dead(a[0]),dead(a[1]),dead(a[2]),btn(0),Number(btn(3))-Number(btn(4))]
 }
-function showRadar(){
-  const chase=p.pursuit,radar=$('radar')
-  radar.hidden=!chase||!!p.done
-  if(radar.hidden)return
-  const near=chase.nearest(p)
-  radar.classList.toggle('danger',!!near)
-  $('wave').textContent='WAVE '+chase.wave
-  const dots=$('targets').children
-  for(let i=0;i<dots.length;i++){
-    const dot=dots[i],m=chase.live[i]
-    dot.style.display=m?'':'none'
-    if(!m)continue
-    dot.setAttribute('cx',clamp((m.x-p.x)*3,-70,70))
-    dot.setAttribute('cy',clamp((p.z+1.4-m.z)*2,-34,34))
-    dot.setAttribute('r',3+4*clamp(1-Math.abs(p.y-m.y)/85))
-  }
-  const side=!near?'':near.x< -2?'◀ 좌측':near.x>2?'우측 ▶':'정후방'
-  $('threat').textContent=near?side+' · '+Math.round(near.d)+' m':'추격까지 '+Math.ceil(chase.next-p.t)+'초'
-  $('evade').textContent=chase.until>p.t?chase.message:near?(near.locked?'조준 고정 · 회피!':chase.live.length+'발 접근 중'):'회피 '+chase.evaded+'회'
-}
 function hud(){
   const num=n=>Math.round(n)
   const pad=stick&&!keyboard?(layout?'HOTAS'+(synced?'':' · 출력 맞춤'):'HOTAS · 조작법에서 설정'):'키보드'
@@ -228,7 +208,6 @@ function hud(){
   $('shade').style.opacity=p.black
   $('bonus').textContent=p.t<p.until?p.note:''
   $('goal').innerHTML=''
-  showRadar()
   const gauge=$('boost')
   gauge.hidden=!p.endless||!!p.done
   const focus=$('focus'),slowing=p.focus>0,charged=p.focusCharge>=focusDelay
@@ -245,7 +224,11 @@ function hud(){
     $('fill').style.transform='scaleX('+(active?p.boost/boostDuration:p.charge/boostMax)+')'
     $('status').textContent=active?'가속 중 '+(Math.ceil(p.boost*10)/10).toFixed(1)+' s':ready?'사용 가능':p.charge+'%'
   }
-  if(p.mode&&!p.done){
+  if(p.volley&&!p.done){
+    const {wave,live,next,evaded}=p.volley
+    const warning=live.length?'정면 '+live.length+'발　'+Math.max(0,num(live[0].y-p.y))+' m':'다음 발사 '+Math.max(0,Math.ceil(next-p.t))+'초'
+    $('goal').innerHTML='<span class="'+(live.length?'incoming':'teal')+'">'+warning+'</span><small>WAVE '+wave+'　회피 '+evaded+'발　'+num(p.score)+' 점</small>'
+  }else if(p.mode&&!p.done){
     const ob=p.obstacle(p.i),after=p.i+1<p.total?p.obstacle(p.i+1).label:'결승'
     const time=p.endless?((p.y+920)/1000).toFixed(2)+' km':(p.time-p.t).toFixed(1)+' s'
     const count=p.endless?p.i:p.i+'/'+p.total
@@ -254,7 +237,7 @@ function hud(){
   $('end').hidden=!p.done&&!paused
   if(!$('end').hidden){
     $('end').querySelector('h2').textContent=p.done||'일시정지'
-    $('end').querySelector('p').textContent=modes[p.mode]+'　'+num(p.score)+' 점　'+p.t.toFixed(1)+' s'+(p.pursuit?' · 회피 '+p.pursuit.evaded+'회':'')
+    $('end').querySelector('p').textContent=modes[p.mode]+'　'+num(p.score)+' 점　'+p.t.toFixed(1)+' s'+(p.volley?' · 회피 '+p.volley.evaded+'회':'')
     $('resume').textContent=p.done?(stick&&!keyboard?'다시 도전 (R / HOTAS 11)':'다시 도전 (R)'):'계속 (P)'
   }
 }
