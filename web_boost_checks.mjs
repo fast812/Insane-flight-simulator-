@@ -43,3 +43,32 @@ poll();pad.buttons[9].pressed=true;poll();assert.equal(p.boost,3)
 p.boost=0;p.charge=500;poll();assert.equal(p.boost,0)
 action('KeyZ');assert.equal(p.boost,3)
 console.log('Boost checks passed')
+import {exhaust,updateEffects,intensity} from './docs/boost-fx.js'
+import {PerspectiveCamera} from './docs/three.module.min.js'
+const flames=exhaust(),cam=new PerspectiveCamera()
+for(const mesh of flames.children[0].children){
+  mesh.geometry.computeBoundingBox()
+  assert.ok(mesh.geometry.boundingBox.max.z>=4)
+  assert.equal(mesh.geometry.attributes.color.itemSize,4)
+}
+for(let kind=0;kind<5;kind++)for(const portrait of [false,true]){
+  const sim=new Flight(3,kind)
+  for(const boost of [3,2.85,2,1,.2,0]){
+    sim.boost=boost
+    updateEffects(cam,flames,sim,portrait)
+    assert.equal(flames.visible,kind>2&&boost>0&&boost<3)
+    assert.equal(cam.fov,portrait?72+13*intensity(boost):56+18*intensity(boost))
+  }
+}
+assert.equal(intensity(2),1)
+assert.equal(intensity(0),0)
+assert.equal(intensity(3),0)
+const values=()=>({setTargetAtTime(v){this.value=v}})
+const roar={gain:values()},filter={frequency:values()}
+const audioCheck=new Function('audio','p','sources','roar','filter','intensity','boostDuration',
+ 'let view=0,muted=false;'+src.slice(src.indexOf('function mix('),src.indexOf('function reset('))+';return mix')
+const mix=audioCheck({currentTime:0},p,[],roar,filter,intensity,3)
+p.boost=2;mix(false);assert.ok(roar.gain.value>0)
+mix(true);assert.equal(roar.gain.value,0)
+p.boost=0;mix(false);assert.equal(roar.gain.value,0)
+console.log('Boost effects checks passed')

@@ -1,4 +1,5 @@
 import * as T from './three.module.min.js'
+import {exhaust,updateEffects} from './boost-fx.js'
 import {river,rad,clamp,ceiling} from './flight.js?v=4'
 import {FLEET} from './data.js'
 const {sin,cos,PI}=Math
@@ -95,9 +96,11 @@ const shadow=group()
 box(shadow,0,0,0,11,.01,1.7,0x222b39)
 box(shadow,0,0,.6,1.4,.01,7,0x222b39)
 box(shadow,0,0,4,4,.01,.8,0x222b39)
+const flames=exhaust()
 let prop,legs,flaps,kind=-1
 function plane(n){
   kind=n;hero.clear()
+  if(n>2)hero.add(flames)
   const jet=n>2,paint=[0xf24d24,0xffaf14,0x00c2bd,0x3975ec,0xff6737][n],white=n===4?0x58667c:0xfff9ed,glass=0x173852
   hero.scale.x=FLEET[n][4]
   box(hero,0,0,.52,.93,.91,4.1,white,ball)
@@ -207,6 +210,7 @@ export function resize(low){
 }
 export function draw(p,view,look){
   if(kind!==p.kind)plane(p.kind)
+  updateEffects(cam,flames,p,cam.aspect<1)
   updateCourse(p)
   hero.visible=view!==1;interior.visible=view===1
   hero.position.set(p.x,p.z+1.4,-p.y)

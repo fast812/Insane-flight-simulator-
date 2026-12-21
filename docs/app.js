@@ -1,6 +1,7 @@
 import {FLEET,ROWS,BLOCKS} from './data.js'
 import {Flight,modes,clamp,rad,ceiling,grace,boostDistance,boostDuration} from './flight.js?v=4'
-import {resize,draw} from './scene.js?v=4'
+import {resize,draw} from './scene.js?v=5'
+import {intensity} from './boost-fx.js'
 const $=id=>document.getElementById(id)
 const keys=new Set(),down=k=>Number(keys.has(k))
 const names=['경비행기','곡예기','레이싱 프로펠러기','소형 제트기','고출력 제트기']
@@ -11,17 +12,29 @@ const meters=['속도 KT','고도 FT','상승 FPM','출력 %','피치 °','롤 �
   let el=document.createElement('div')
   el.innerHTML='<small>'+n+'</small><b>0</b>';bar.append(el);return el.lastChild
 })
+let roar,filter
 async function unlock(){
   if(audio){if(audio.state==='suspended')audio.resume();return}
   if(!window.AudioContext)return
   audio=new AudioContext()
+  const bus=audio.createDynamicsCompressor()
+  bus.threshold.value=-8;bus.ratio.value=8;bus.attack.value=.004
+  bus.knee.value=6;bus.connect(audio.destination)
+  const noise=audio.createBuffer(1,audio.sampleRate*2,audio.sampleRate)
+  const samples=noise.getChannelData(0)
+  for(let i=0;i<samples.length;i++)samples[i]=2*Math.random()-1
+  const jet=audio.createBufferSource()
+  jet.buffer=noise;jet.loop=true
+  filter=audio.createBiquadFilter();filter.type='lowpass';filter.Q.value=3
+  roar=audio.createGain();roar.gain.value=0
+  jet.connect(filter).connect(roar).connect(bus);jet.start()
   await audio.resume()
   await Promise.all(['exhaust','prop','air','valves'].map(async(name,i)=>{
     try{
       const res=await fetch('./sounds/'+name+'.wav')
       const src=audio.createBufferSource(),gain=audio.createGain()
       src.buffer=await audio.decodeAudioData(await res.arrayBuffer());src.loop=true
-      gain.gain.value=0;src.connect(gain).connect(audio.destination);src.start()
+      gain.gain.value=0;src.connect(gain).connect(bus);src.start()
       sources[i]={src,gain}
     }catch(e){console.warn(name,e)}
   }))
@@ -29,10 +42,15 @@ async function unlock(){
 function mix(quiet){
   if(!audio)return
   const flow=Math.min(1.4,p.v/55),levels=[.24+.34*p.throttle,.10+.23*p.throttle,flow*flow*(.18+.12*p.gear+.004*p.flap),.07+.055*p.throttle]
-  if(p.boost>0){levels[0]+=.25;levels[2]+=.2}
+  const kick=intensity(p.boost),volume=muted||quiet?0:view===1?.42:.73
+  const burst=kick*Math.exp(-3*(boostDuration-p.boost))
+  levels[0]+=.42*kick;levels[2]+=.26*kick
+  filter.frequency.setTargetAtTime(110+kick*(p.kind>2?340:170)+burst*1100,audio.currentTime,.055)
+  roar.gain.setTargetAtTime(volume*(1.15*kick+.55*burst),audio.currentTime,.035)
   sources.forEach(({src,gain},i)=>{
-    gain.gain.setTargetAtTime(muted||quiet?0:levels[i]*(view===1?.42:.73),audio.currentTime,.04)
-    src.playbackRate.setTargetAtTime(i===2?.7+.46*flow:p.rpm/1800,audio.currentTime,.05)
+    gain.gain.setTargetAtTime(volume*levels[i],audio.currentTime,.04)
+    const rate=i===2?.7+.46*flow:p.rpm/1800
+    src.playbackRate.setTargetAtTime(rate*(1+.24*kick),audio.currentTime,.05)
   })
 }
 function reset(mode=0,kind=p?.kind||0){
