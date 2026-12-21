@@ -1,7 +1,7 @@
 import {FLEET,ROWS,BLOCKS} from './data.js'
-import {Flight,modes,clamp,rad,ceiling,grace,boostMax,boostDuration,focusDelay,focusDuration} from './flight.js?v=7'
-import {resize,draw} from './scene.js?v=7'
-import {intensity} from './boost-fx.js?v=7'
+import {Flight,modes,clamp,rad,ceiling,grace,boostMax,boostDuration,focusDelay,focusDuration} from './flight.js?v=8'
+import {resize,draw} from './scene.js?v=8'
+import {intensity} from './boost-fx.js?v=8'
 const $=id=>document.getElementById(id)
 const keys=new Set(),down=k=>Number(keys.has(k))
 const names=['경비행기','곡예기','레이싱 프로펠러기','소형 제트기','고출력 제트기']
@@ -160,9 +160,9 @@ function poll(){
   }
   stick=next
   const btn=i=>!!stick?.buttons[i]?.pressed
-  const restart=btn(8)&&!previous[8]
-  const ignite=btn(9)&&!previous[9]
-  const focusPressed=btn(10)&&!previous[10]
+  const restart=btn(10)&&!previous[10]
+  const ignite=btn(8)&&!previous[8]
+  const focusPressed=btn(9)&&!previous[9]
   previous[10]=btn(10)
   previous[9]=btn(9)
   previous[8]=btn(8)
@@ -224,7 +224,7 @@ function hud(){
   if(!$('end').hidden){
     $('end').querySelector('h2').textContent=p.done||'일시정지'
     $('end').querySelector('p').textContent=modes[p.mode]+'　'+num(p.score)+' 점　'+p.t.toFixed(1)+' s'
-    $('resume').textContent=p.done?(stick&&!keyboard?'다시 도전 (R / HOTAS 9)':'다시 도전 (R)'):'계속 (P)'
+    $('resume').textContent=p.done?(stick&&!keyboard?'다시 도전 (R / HOTAS 11)':'다시 도전 (R)'):'계속 (P)'
   }
 }
 function frame(now){

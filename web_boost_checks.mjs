@@ -39,7 +39,7 @@ const build=new Function('navigator','p','localStorage','deviceKey','dialog',
   src.slice(src.indexOf('function action('),src.indexOf('for(const [id,key]'))+
   src.slice(src.indexOf('function poll()'),src.indexOf('function hud()'))+';return {poll,action}')
 const {poll,action}=build({getGamepads:()=>[pad]},p,{getItem:()=>null},()=>'',()=>false)
-poll();pad.buttons[9].pressed=true;poll();assert.equal(p.boost,3)
+poll();pad.buttons[8].pressed=true;poll();assert.equal(p.boost,3)
 p.boost=0;p.charge=100;poll();assert.equal(p.boost,0)
 action('KeyZ');assert.equal(p.boost,3)
 console.log('Boost checks passed')

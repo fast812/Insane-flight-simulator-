@@ -10,7 +10,7 @@ export function river(y){
 }
 export const modes=['자유비행','EXPERT','CRAZY','ENDLESS']
 export const ceiling=150, grace=2
-export const focusDelay=10, focusDuration=1.5, focusRate=.35
+export const focusDelay=10, focusDuration=2, focusRate=.35
 export const boostMax=100, boostDuration=3
 export class Flight{
   constructor(mode=0,kind=0){

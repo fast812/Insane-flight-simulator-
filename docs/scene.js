@@ -1,6 +1,6 @@
 import * as T from './three.module.min.js'
-import {exhaust,updateEffects} from './boost-fx.js?v=7'
-import {river,rad,clamp,ceiling} from './flight.js?v=7'
+import {exhaust,updateEffects} from './boost-fx.js?v=8'
+import {river,rad,clamp,ceiling} from './flight.js?v=8'
 import {FLEET} from './data.js'
 const {sin,cos,PI}=Math
 const scene=new T.Scene(),cam=new T.PerspectiveCamera(56,1,.08,14000)
