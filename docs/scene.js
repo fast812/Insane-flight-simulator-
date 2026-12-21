@@ -1,3 +1,4 @@
+import {cockpit} from './cockpit.js'
 import {canyonMesh} from './canyon-mesh.js'
 import {canyon} from './canyon.js'
 import {maxShots} from './volley.js?v=15'
@@ -43,8 +44,9 @@ const dome=new T.Mesh(new T.SphereGeometry(11000,32,20),new T.ShaderMaterial({
   fragmentShader:'varying vec3 v;void main(){vec3 n=normalize(v);float glow=pow(max(0.,dot(n,normalize(vec3(-.6,.38,-1.)))),12.);gl_FragColor=vec4(mix(vec3(.82,.93,.95),vec3(.10,.47,.86),pow(clamp(n.y*1.25,0.,1.),.62))+glow*vec3(.18,.1,.035),1.);}'
 }))
 dome.renderOrder=-5;scene.add(dome)
-const clouds=group(),coast=group(),track=group(),hero=group(),interior=group(cam)
+const clouds=group(),coast=group(),track=group(),hero=group()
 scene.add(cam)
+let cabin
 for(let i=0;i<84;i++){
   const x=random()*5100-2550,z=random()*4900-2900,y=230+random()*490
   for(let j=0;j<6;j++)box(clouds,x+random()*240,y+random()*30,z+random()*64,55+random()*88,20+random()*35,80,0xffffff,ball)
@@ -112,8 +114,6 @@ function plane(n){
   silhouette.add(shape)
   flames.scale.x=model.root.scale.x
 }
-for(let k of [-1,1])box(interior,k*.57,.03,-.78,.047,1.16,.06,0x172939).rotation.z=k*.18
-box(interior,0,-.34,-.88,1.6,.35,.25,0x172432)
 let active=null,obstacles=new Map(),sections=new Map()
 function clear(node){node.traverse(child=>{if(child.isInstancedMesh)child.dispose();if(child.userData.section)child.geometry.dispose()});node.removeFromParent()}
 function walls(mode,j){
@@ -193,7 +193,7 @@ export function draw(p,view,look){
   if(kind!==p.kind)plane(p.kind)
   updateEffects(cam,flames,p,cam.aspect<1)
   updateCourse(p)
-  hero.visible=view!==1;interior.visible=view===1
+  hero.visible=view!==1
   hero.position.set(p.x,p.z+1.4,-p.y)
   hero.rotation.set(p.pitch*rad,-p.h*rad,-p.bank*rad,'YXZ')
   model.update(p)
@@ -201,9 +201,8 @@ export function draw(p,view,look){
   silhouette.quaternion.copy(hero.quaternion)
   cam.up.set(0,1,0)
   if(view===1){
-    cam.position.copy(hero.position);cam.position.y+=.82
-    cam.quaternion.copy(hero.quaternion);cam.rotateY(look[0]);cam.rotateX(look[1]-.035)
-    interior.visible=Math.abs(look[0])<.45
+    cam.position.set(0,.82,0).applyQuaternion(hero.quaternion).add(hero.position)
+    cam.quaternion.copy(hero.quaternion);cam.rotateY(look[0]);cam.rotateX(look[1]-.135)
   }else{
     const dir=new T.Vector3(0,0,-1).applyQuaternion(hero.quaternion)
     let distance=Math.max(14.3,11/cam.aspect)
@@ -219,6 +218,7 @@ export function draw(p,view,look){
   }
   displayVolley(p)
   dome.position.copy(cam.position);renderer.render(scene,cam)
+  if(view===1){cabin??=cockpit();cabin.render(renderer,p,look,!clouds.visible)}
 }
 
 // The red rings are HUD markers. Only the physical missile can hit the plane.

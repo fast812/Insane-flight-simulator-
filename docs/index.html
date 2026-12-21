@@ -23,8 +23,9 @@ nav,.row{padding:5px}nav{font:13px Arial,sans-serif}
 footer{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);padding:13px 10px;gap:0}
 footer div{padding:2px 20px;text-align:center;min-width:118px;border-right:1px solid #ffffff25}
 footer div:last-child{border:none}footer b{font:600 25px Consolas,monospace;display:block;margin-top:5px}
-footer.cabin{background:#142132;bottom:0;border-radius:25px 25px 0 0}
-footer.cabin div{border:4px solid #4a6171;border-radius:100%;min-width:112px;height:112px;padding:27px 0;background:#101c29;margin:3px}
+body.cabin footer{display:none}
+body.cabin #tip{bottom:49%;font-size:12px;padding:6px 12px}
+body.cabin #readout{font-size:11px;line-height:1.45}
 #end{position:fixed;left:50%;top:45%;transform:translate(-50%,-50%);padding:24px 42px;text-align:center}
 dialog{color:white;width:min(610px,94vw);max-height:86vh;padding:25px;background:#0c233b;user-select:text;touch-action:pan-y}
 dialog::backdrop{background:#0c203e70;backdrop-filter:blur(5px)}
@@ -88,5 +89,5 @@ body.slowing #focusEdge{opacity:1}
 <dialog id="setup"><h2>HOTAS 설정</h2><p id="prompt"></p><p id="axes"></p><button class="primary" id="record">기록</button><button class="close">취소</button></dialog>
 <div id="loading" style="position:fixed;top:42%;width:100%;text-align:center">비행장 준비 중…</div>
 <script>window.addEventListener('error',e=>{document.getElementById('loading').textContent='게임 시작 오류 · '+(e.message||'새로고침 후 다시 시도하세요')})</script>
-<script type="module" src="./app.js?v=15"></script>
+<script type="module" src="./app.js?v=16"></script>
 </body></html>

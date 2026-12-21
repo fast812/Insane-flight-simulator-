@@ -1,7 +1,7 @@
 import {canyon} from './canyon.js'
 import {FLEET,ROWS,BLOCKS} from './data.js'
 import {Flight,modes,clamp,rad,ceiling,grace,boostMax,boostDuration,focusDelay,focusDuration} from './flight.js?v=15'
-import {resize,draw} from './scene.js?v=15'
+import {resize,draw} from './scene.js?v=16'
 import {intensity} from './boost-fx.js?v=15'
 const $=id=>document.getElementById(id)
 const keys=new Set(),down=k=>Number(keys.has(k))
@@ -199,7 +199,7 @@ function hud(){
   $('quality').textContent=low?'기본 화질':'저사양 전환'
   $('sound').textContent=muted?'소리 꺼짐':'소리 켜짐'
   $('camera').textContent=['추적','조종석','외부'][view]
-  bar.classList.toggle('cabin',view===1)
+  document.body.classList.toggle('cabin',view===1)
   ;[p.v*1.944,p.z*3.281,p.vs*196.85,p.throttle*100,p.pitch,p.bank].forEach((v,i)=>meters[i].textContent=num(v))
   let tip=!p.air?(p.landed?'착륙 성공 · S 출력 감소 + Space 제동':p.v<30?'W 가속　·　61 kt에서 ↓ 당기기　·　N 공중 출발':'↓ 약 1초 당겨 이륙'):(p.v<24?'실속 위험 · W 가속':p.gear<1&&p.z<18&&p.vs<0?'H 랜딩기어 내림':'')
   if(p.acro&&!p.mode)tip='ACRO　·　착륙 전 수평 자세에서 J로 해제'
