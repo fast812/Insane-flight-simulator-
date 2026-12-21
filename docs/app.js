@@ -1,7 +1,7 @@
 import {FLEET,ROWS,BLOCKS} from './data.js'
-import {Flight,modes,clamp,rad,ceiling,grace,boostMax,boostDuration,focusDelay,focusDuration} from './flight.js?v=10'
-import {resize,draw} from './scene.js?v=10'
-import {intensity} from './boost-fx.js?v=10'
+import {Flight,modes,clamp,rad,ceiling,grace,boostMax,boostDuration,focusDelay,focusDuration} from './flight.js?v=11'
+import {resize,draw} from './scene.js?v=11'
+import {intensity} from './boost-fx.js?v=11'
 const $=id=>document.getElementById(id)
 const keys=new Set(),down=k=>Number(keys.has(k))
 const names=['경비행기','곡예기','레이싱 프로펠러기','소형 제트기','고출력 제트기']
@@ -47,7 +47,7 @@ function mix(quiet){
   const kick=intensity(p.boost),volume=muted||quiet?0:view===1?.42:.73
   if(p.volley){
     const near=p.volley.live[0]
-    const urgent=near&&near.y-p.y<120
+    const urgent=near?.locked
     const beep=near&&p.t%(urgent?.24:.68)<.12
     tone.frequency.setTargetAtTime(urgent?1150:770,audio.currentTime,.01)
     alarm.gain.setTargetAtTime(beep?volume*.14:0,audio.currentTime,.012)
@@ -225,9 +225,10 @@ function hud(){
     $('status').textContent=active?'가속 중 '+(Math.ceil(p.boost*10)/10).toFixed(1)+' s':ready?'사용 가능':p.charge+'%'
   }
   if(p.volley&&!p.done){
-    const {wave,live,next,evaded}=p.volley
-    const warning=live.length?'정면 '+live.length+'발　'+Math.max(0,num(live[0].y-p.y))+' m':'다음 발사 '+Math.max(0,Math.ceil(next-p.t))+'초'
-    $('goal').innerHTML='<span class="'+(live.length?'incoming':'teal')+'">'+warning+'</span><small>WAVE '+wave+'　회피 '+evaded+'발　'+num(p.score)+' 점</small>'
+    const {wave,live,next,evaded,pattern}=p.volley
+    const target=live.find(m=>m.y>p.y)
+    const warning=target?pattern+' · '+(target.locked?'회피!':'추적 중')+' '+num(target.y-p.y)+' m':'다음 발사 '+Math.max(0,Math.ceil(next-p.t))+'초'
+    $('goal').innerHTML='<span class="'+(target?'incoming':'teal')+'">'+warning+'</span><small>WAVE '+wave+'　회피 '+evaded+'발　'+num(p.score)+' 점</small>'
   }else if(p.mode&&!p.done){
     const ob=p.obstacle(p.i),after=p.i+1<p.total?p.obstacle(p.i+1).label:'결승'
     const time=p.endless?((p.y+920)/1000).toFixed(2)+' km':(p.time-p.t).toFixed(1)+' s'

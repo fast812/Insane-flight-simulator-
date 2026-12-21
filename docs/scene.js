@@ -1,6 +1,7 @@
+import {maxShots} from './volley.js?v=11'
 import * as T from './three.module.min.js'
-import {exhaust,updateEffects} from './boost-fx.js?v=10'
-import {river,rad,clamp,ceiling} from './flight.js?v=10'
+import {exhaust,updateEffects} from './boost-fx.js?v=11'
+import {river,rad,clamp,ceiling} from './flight.js?v=11'
 import {FLEET} from './data.js'
 const {sin,cos,PI}=Math
 const scene=new T.Scene(),cam=new T.PerspectiveCamera(56,1,.08,14000)
@@ -239,7 +240,7 @@ export function draw(p,view,look){
 }
 
 // The red rings are HUD markers. Only the physical missile can hit the plane.
-const incoming=Array.from({length:3},()=>{
+const incoming=Array.from({length:maxShots},()=>{
   const body=group()
   box(body,0,0,0,.46,.46,1.85,0xf6f2df,ball)
   const nose=box(body,0,0,1.45,.36,.36,.53,0xff3024,ball)
@@ -252,19 +253,35 @@ const incoming=Array.from({length:3},()=>{
     color:0xff3420,transparent:true,depthWrite:false,depthTest:false,fog:false,side:T.DoubleSide
   }))
   marker.renderOrder=10;scene.add(marker)
-  return {body,marker,flare}
+  const path=new T.BufferGeometry()
+  path.setAttribute('position',new T.BufferAttribute(new Float32Array(36),3))
+  const trail=new T.Line(path,new T.LineBasicMaterial({color:0xffc977,transparent:true,opacity:.76,depthWrite:false,fog:false}))
+  trail.frustumCulled=false
+  scene.add(trail)
+  return {body,marker,flare,trail,shot:null,last:0}
 })
 function displayVolley(p){
   for(let i=0;i<incoming.length;i++){
-    const {body,marker,flare}=incoming[i],m=p.volley?.live[i]
-    body.visible=!!m
+    const {body,marker,flare,trail}=incoming[i],m=p.volley?.live[i]
+    body.visible=trail.visible=!!m
     marker.visible=!!m&&m.y>p.y+3
     if(!m)continue
     body.position.set(m.x,m.z,-m.y)
+    const slot=incoming[i],points=trail.geometry.attributes.position
+    if(slot.shot!==m){
+      for(let j=0;j<points.count;j++)points.setXYZ(j,m.x,m.z,-m.y)
+      slot.shot=m;slot.last=p.t
+    }else if(p.t-slot.last>=.028){
+      points.array.copyWithin(3,0,-3)
+      slot.last=p.t
+    }
+    points.setXYZ(0,m.x,m.z,-m.y)
+    points.needsUpdate=true
     flare.scale.z=3+.45*sin(p.t*47+i)
     marker.position.copy(body.position)
     marker.quaternion.copy(cam.quaternion)
     marker.scale.setScalar(Math.max(2.2,(m.y-p.y)*.017))
-    marker.material.opacity=.78+.2*sin(12*p.t)
+    marker.material.color.setHex(m.locked?0xff2416:0xffa214)
+    marker.material.opacity=m.locked?.97:.8+.17*sin(12*p.t)
   }
 }
