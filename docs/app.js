@@ -1,8 +1,8 @@
 import {canyon} from './canyon.js'
 import {FLEET,ROWS,BLOCKS} from './data.js'
-import {Flight,modes,clamp,rad,ceiling,grace,boostMax,boostDuration,focusDelay,focusDuration} from './flight.js?v=13'
-import {resize,draw} from './scene.js?v=13'
-import {intensity} from './boost-fx.js?v=13'
+import {Flight,modes,clamp,rad,ceiling,grace,boostMax,boostDuration,focusDelay,focusDuration} from './flight.js?v=14'
+import {resize,draw} from './scene.js?v=14'
+import {intensity} from './boost-fx.js?v=14'
 const $=id=>document.getElementById(id)
 const keys=new Set(),down=k=>Number(keys.has(k))
 const names=['경비행기','곡예기','레이싱 프로펠러기','소형 제트기','고출력 제트기']
@@ -47,7 +47,7 @@ function mix(quiet){
   const flow=Math.min(1.4,p.v/55),levels=[.24+.34*p.throttle,.10+.23*p.throttle,flow*flow*(.18+.12*p.gear+.004*p.flap),.07+.055*p.throttle]
   const kick=intensity(p.boost),volume=muted||quiet?0:view===1?.42:.73
   if(p.volley){
-    const near=p.volley.live[0]
+    const near=p.volley.live.find(m=>m.y>p.y)
     const urgent=near?.locked
     const beep=near&&p.t%(urgent?.24:.68)<.12
     tone.frequency.setTargetAtTime(urgent?1150:770,audio.currentTime,.01)
@@ -234,7 +234,7 @@ function hud(){
   if(p.volley&&!p.done){
     const {wave,live,next,evaded,pattern}=p.volley
     const target=live.find(m=>m.y>p.y)
-    const warning=target?pattern+' · '+(target.locked?'회피!':'추적 중')+' '+num(target.y-p.y)+' m':'다음 발사 '+Math.max(0,Math.ceil(next-p.t))+'초'
+    const warning=target?pattern+'<br>'+p.volley.count+'발 · '+(target.locked?'회피!':'추적 중')+' '+num(target.y-p.y)+' m':'다음 발사 '+Math.max(0,Math.ceil(next-p.t))+'초'
     $('goal').innerHTML='<span class="'+(target?'incoming':'teal')+'">'+warning+'</span><small>'+bend+'　WAVE '+wave+'　회피 '+evaded+'발　'+num(p.score)+' 점</small>'
   }else if(p.mode&&!p.done){
     const ob=p.obstacle(p.i),after=p.i+1<p.total?p.obstacle(p.i+1).label:'결승'

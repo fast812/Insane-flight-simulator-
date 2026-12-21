@@ -3,7 +3,7 @@ import {clearance} from './hull.js'
 
 const {min,max,abs,sin,cos,PI}=Math
 const bound=(v,lo,hi)=>max(lo,min(hi,v))
-export const maxShots=6
+export const maxShots=12
 export const patterns=['좌우 협공','상하 압박','대각 교차','나선','시간차','교차 가위','S자 압박','이중 파동']
 const lanes=[0,1,-1,2,-2,3]
 
@@ -30,32 +30,51 @@ export class Volley{
   }
   launch(p,forward){
     const level=min(1,p.t/90)
-    const count=min(maxShots,3+Math.floor(p.t/20))
-    if(!this.bag.length)this.bag=patterns.map((_,i)=>i)
-    let pick=Math.floor(Math.random()*this.bag.length)
-    if(this.bag.length>1&&patterns[this.bag[pick]]===this.pattern)pick=(pick+1)%this.bag.length
-    const type=this.bag.splice(pick,1)[0],side=Math.random()<.5?-1:1
-    this.pattern=patterns[type]
+    const size=min(maxShots/2,3+Math.floor(p.t/20))
+    // Draw two distinct patterns per wave, using every pattern in four waves.
+    if(this.bag.length<2)this.bag=patterns.map((_,i)=>i)
+    const draw=()=>this.bag.splice(Math.floor(Math.random()*this.bag.length),1)[0]
+    const pair=[draw(),draw()]
+    this.pattern=pair.map(type=>patterns[type]).join(' + ')
     this.wave++;this.next=p.t+3.6-1.2*level
-    this.gap=Infinity;this.stunt=false;this.count=count
+    this.gap=Infinity;this.stunt=false;this.count=size*2
     const speed=115+75*level
     const [center,width]=canyon(p.y)
     const origin=bound((p.x-center)/(width-4),-1,1)
-    for(let i=0;i<count;i++){
-      const delay=type===4?i*.16:type===7?(i<Math.ceil(count/2)?0:.72):
-        type===5?Math.floor(i/2)*.22:type===6?i*.115:(i%3)*.065
-      const duration=2.25-.65*level+delay
-      const [dx,dz]=formation(type,i,count,side)
-      const angle=2*PI*i/count+side*.48
-      const y=p.y+(speed+forward)*duration
-      const [cx,w]=canyon(y)
-      const lane=bound(origin*.28+.68*cos(angle),-.96,.96)
-      const z=bound(p.z+1.4+31*sin(angle),11,149)
-      this.live.push({x:cx+lane*(w-4),lane,z,y,speed,dx,dz,type,side,
-        startX:lane,startZ:z,angle,spin:type===3?side*PI*1.4:side*.65,
-        locked:false,curve:duration-(1.20-.22*level),age:0})
+    const flank=abs(origin)>.25?-Math.sign(origin):Math.random()<.5?-1:1
+    for(const [group,type] of pair.entries()){
+      const side=group?flank:-flank
+      for(let i=0;i<size;i++){
+        const delay=type===4?i*.16:type===7?(i<Math.ceil(size/2)?0:.72):
+          type===5?Math.floor(i/2)*.22:type===6?i*.115:(i%3)*.065
+        const duration=2.25-.65*level+delay
+        const [xOffset,zOffset]=formation(type,i,size,side)
+        const dx=group?flank*min(29,width*.48)+xOffset*.86:xOffset*1.18
+        const dz=zOffset*1.25+(group?flank*6:0)
+        // Interleave the two sets around one wide ellipse, even near cliffs.
+        const angle=2*PI*(2*i+group)/this.count+flank*.31
+        const y=p.y+(speed+forward)*duration
+        const [cx,w]=canyon(y)
+        const lane=origin*.12+.86*cos(angle)
+        const z=bound(p.z+1.4,50,110)+39*sin(angle)
+        this.live.push({x:cx+lane*(w-4),lane,z,y,speed,dx,dz,type,side,group,
+          startX:lane,startZ:z,angle,spin:type===3?side*PI*1.4:side*.65,
+          locked:false,curve:duration-(1.20-.22*level),age:0})
+      }
     }
     this.live.sort((a,b)=>a.y-b.y)
+  }
+  separate(m){
+    // Keep nearby markers distinct when a canyon edge compresses the formation.
+    const free=lane=>this.live.every(other=>!other.locked||other===m||
+      abs(other.z-m.z)>=4||abs(other.lane-lane)>=.125)
+    if(free(m.lane))return
+    for(let i=1;i<=15;i++){
+      for(const sign of [m.side,-m.side]){
+        const lane=m.lane+sign*i*.13
+        if(abs(lane)<=1&&free(lane)){m.lane=lane;return}
+      }
+    }
   }
   step(p,dt,travel,drift){
     const forward=max(0,travel/dt)
@@ -80,6 +99,7 @@ export class Volley{
         m.lane=bound(m.startX*(1-blend)+(tx*blend+arc*cos(angle)+sway)/(width-4),-1,1)
         m.z=bound(m.startZ*(1-blend)+tz*blend+arc*sin(angle),10,150)
         m.locked=t===1||ahead<=(m.speed+forward)*.9
+        if(m.locked)this.separate(m)
       }
       // A locked lane follows the river, independently of later player input.
       const [cx,w]=canyon(m.y)

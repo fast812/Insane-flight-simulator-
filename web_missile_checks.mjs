@@ -1,5 +1,5 @@
 import {canyon,cliffX} from './docs/canyon.js'
-import {patterns as formations} from './docs/volley.js?v=12'
+import {patterns as formations} from './docs/volley.js?v=14'
 import assert from 'node:assert/strict'
 import {Flight} from './docs/flight.js'
 
@@ -19,7 +19,7 @@ assert.ok(new Flight(3).rows.size>0)
 for(let kind=0;kind<5;kind++){
   const p=start(kind)
   fly(p,2-dt);assert.equal(p.volley.live.length,0)
-  fly(p,dt);assert.equal(p.volley.live.length,3)
+  fly(p,dt);assert.equal(p.volley.live.length,6)
   const m=p.volley.live[0],initial=m.y
   assert.ok(initial>p.y)
   fly(p,.5);assert.ok(m.y<initial)
@@ -35,17 +35,24 @@ for(let kind=0;kind<5;kind++){
   hit.volley.live=[{y:hit.y+1,lane:0,z:hit.z+1.4,speed:120,locked:true}]
   fly(hit,dt);assert.ok(hit.done.includes('미사일'));assert.equal(hit.score,0)
 }
-for(let pat=0;pat<formations.length;pat++)for(const [time,count] of [[2,3],[20,4],[40,5],[60,6],[100,6]]){
+for(let pat=0;pat<formations.length;pat++)for(let second=pat+1;second<formations.length;second++)
+for(const [time,count] of [[2,6],[20,8],[40,10],[60,12],[100,12]]){
   const p=start()
-  p.volley.bag=[pat];p.t=time;fly(p,dt)
+  p.volley.bag=[pat,second];p.t=time;fly(p,dt)
   const v=p.volley
   assert.equal(v.live.length,count)
   assert.ok(v.next-p.t<=3.6)
   const shots=v.live.slice()
+  assert.deepEqual(new Set(shots.map(m=>m.type)),new Set([pat,second]))
+  assert.equal(shots.filter(m=>m.group===1).length,count/2)
+  assert.ok(Math.max(...shots.map(m=>m.lane))-Math.min(...shots.map(m=>m.lane))>1.5)
   assert.ok(new Set(shots.map(m=>m.x+','+m.z)).size===count)
   for(let n=0;n<240&&!shots.every(m=>m.locked);n++)p.step(dt,input)
   assert.ok(shots.every(m=>m.locked))
   assert.equal(p.done,'')
+  for(const a of shots)for(const b of shots){
+    if(a!==b)assert.ok(Math.abs(a.lane-b.lane)>=.125||Math.abs(a.z-b.z)>=4)
+  }
   const lanes=shots.map(m=>[m.lane,m.z])
   p.z+=40
   for(let n=0;n<240&&v.live.length;n++)p.step(dt,input)
@@ -58,7 +65,7 @@ sim.charge=100;sim.ignite()
 const patterns=new Set()
 for(let n=0;n<120*120;n++){
   const v=sim.volley
-  if(v.wave>0&&v.wave<=formations.length)patterns.add(v.pattern)
+  if(v.wave>0&&v.wave<=4)for(const shot of v.live)patterns.add(shot.type)
   if(v.live.length&&v.live.every(m=>m.locked))sim.z=v.live[0].z>60?30:95
   sim.x=canyon(sim.y)[0]
   sim.step(dt,input)
@@ -68,7 +75,7 @@ for(let n=0;n<120*120;n++){
   assert.equal(sim.done,'')
 }
 assert.equal(patterns.size,formations.length)
-assert.ok(sim.volley.evaded>160)
+assert.ok(sim.volley.evaded>320)
 assert.equal(sim.rows.size,0)
 assert.equal(sim.charge,100)
 sim.simulationDelta(10);sim.focusNow()
@@ -79,12 +86,12 @@ console.log('Eight attack patterns and two-minute flight passed',sim.volley.wave
 // Exercise normal flight controls, including at the fastest late-game pace.
 for(const time of [2,90])for(let kind=0;kind<5;kind++){
   const p=new Flight(4,kind)
-  p.t=time;p.weather=0;p.volley.bag=[0]
+  p.t=time;p.weather=0;p.volley.bag=[0,2]
   for(let n=0;n<400&&!p.done&&!p.volley.evaded;n++){
     const pull=p.volley.live[0]?.locked?1:0
     p.step(dt,[0,pull,0,.5,false,0])
   }
-  assert.equal(p.done,'');assert.ok(p.volley.evaded>=3)
+  assert.equal(p.done,'');assert.ok(p.volley.evaded>=6)
 }
 console.log('Normal flight pitch-input dodges passed')
 

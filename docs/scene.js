@@ -1,9 +1,9 @@
 import {canyonMesh} from './canyon-mesh.js'
 import {canyon} from './canyon.js'
-import {maxShots} from './volley.js?v=13'
+import {maxShots} from './volley.js?v=14'
 import * as T from './three.module.min.js'
-import {exhaust,updateEffects} from './boost-fx.js?v=13'
-import {river,rad,clamp,ceiling} from './flight.js?v=13'
+import {exhaust,updateEffects} from './boost-fx.js?v=14'
+import {river,rad,clamp,ceiling} from './flight.js?v=14'
 import {FLEET} from './data.js'
 const {sin,cos,PI}=Math
 const scene=new T.Scene(),cam=new T.PerspectiveCamera(56,1,.08,14000)
@@ -292,7 +292,7 @@ function displayVolley(p){
     marker.position.copy(body.position)
     marker.quaternion.copy(cam.quaternion)
     marker.scale.setScalar(Math.max(2.2,(m.y-p.y)*.017))
-    marker.material.color.setHex(m.locked?0xff2416:0xffa214)
+    marker.material.color.setHex(m.locked?0xff2416:m.group?0xffd330:0xff8414)
     marker.material.opacity=m.locked?.97:.8+.17*sin(12*p.t)
   }
 }
