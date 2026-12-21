@@ -54,32 +54,53 @@ body.slowing canvas{filter:saturate(.7)}
 body.slowing #focusEdge{opacity:1}
 @media(max-width:700px){#focus{margin-top:60px}}
 @media(max-height:500px) and (max-width:900px){#focus{margin-top:0;right:auto;left:2%}#readout{display:none}}
+#radar{position:fixed;left:2%;top:36%;width:188px;padding:10px;text-align:center;pointer-events:none}
+#radar svg{display:block;width:100%;height:84px}
+#radar b{font-size:14px;color:#ffcb8e}
+#radar.danger{border-color:#ff675e;box-shadow:0 0 16px #ff483e66}
+#radar.danger b{color:#ff8c81}
+#radar.danger small:last-child{color:#fff}
+@media(min-height:681px){#radar{top:max(36%,245px)}}
+#radar small{letter-spacing:0;margin-top:4px}
+@media(max-width:1150px){#brand{display:none}}
+@media(max-width:900px),(max-height:680px){#radar{width:144px;padding:6px;top:39%}#radar svg{height:54px}#radar b{font-size:12px}#readout{display:none}}
+@media(max-width:740px){#goal{top:100px}#radar{top:170px;width:122px}#bonus{font-size:15px;top:50%}#touch button{padding:8px}}
+@media(max-height:510px){#radar{top:34%;width:108px}#radar svg{height:36px}#radar small{font-size:9px}#focus{margin-top:0;right:auto;left:2%;top:64px}#boost{top:64px}#goal{top:65px;font-size:12px;padding:4px}#brand{display:none}header{flex-wrap:nowrap;gap:0}header button{font-size:10px;padding:5px}#bonus{top:52%;font-size:14px}}
 </style>
 </head>
 <body>
 <canvas></canvas><div id="focusEdge"></div><div id="shade"></div>
 <header>
 <div id="brand" class="glass"><i>✈</i> SKYBOUND</div>
-<nav class="glass" id="modes"><button data-mode="0">자유비행</button><button data-mode="1">EXPERT</button><button data-mode="2">CRAZY</button><button data-mode="3">ENDLESS</button></nav>
+<nav class="glass" id="modes"><button data-mode="0">자유비행</button><button data-mode="1">EXPERT</button><button data-mode="2">CRAZY</button><button data-mode="3">ENDLESS</button><button data-mode="4">MISSILE</button></nav>
 <div class="row glass"><button id="choose">기체</button><button id="camera">시점</button><button id="sound">소리</button><button id="restart">재시작</button><button id="help">조작법</button></div>
 </header>
 <div class="glass" id="readout"></div><div class="glass" id="goal"></div><div id="bonus"></div><div class="glass" id="tip"></div>
 <button id="boost" class="glass" hidden disabled><span id="status"></span>BOOST<i><b id="fill"></b></i><small>Z · HOTAS 9 · 터치</small></button>
 <button id="focus" class="glass" hidden disabled><span id="focusStatus"></span>FOCUS<i><b id="focusFill"></b></i><small>Q · HOTAS 10 · 터치</small></button>
+<aside id="radar" class="glass" hidden>
+<small>후방 레이더 · <span id="wave"></span></small>
+<svg viewBox="-80 -42 160 84" aria-hidden="true">
+<g stroke="#72c9e8" stroke-opacity=".4" fill="none"><ellipse rx="74" ry="38"/><circle r="22"/><path d="M-74 0H74 M0 -38V38"/></g>
+<path fill="#75f8d1" d="M0 -6L10 4L0 1L-10 4Z"/>
+<g id="targets" fill="#ff4238" stroke="#ffe3cb"><circle r="4"/><circle r="4"/><circle r="4"/></g>
+</svg>
+<b id="threat"></b><small id="evade"></small></aside>
 <footer class="glass"></footer>
 <section id="touch"><div><button data-key="KeyW">출력 ＋</button><br><button data-key="KeyS">출력 −</button></div><div><button data-key="ArrowUp">↑</button><br><button data-key="ArrowLeft">←</button> <button data-key="ArrowDown">↓</button> <button data-key="ArrowRight">→</button></div></section>
 <div id="end" class="glass" hidden><h2></h2><p></p><button class="primary" id="resume">계속</button></div>
 <dialog id="menu"><h2>기체 선택</h2><div id="choices"></div><p>기체를 바꾸면 현재 비행을 다시 시작합니다.</p><button class="primary close">닫기</button></dialog>
 <dialog id="guide"><h2>비행 안내</h2>
 <p><b class="teal">활주로 출발</b>　W로 출력을 올려 61 kt를 넘기고 ↓를 약 1초 당기세요. 공중에서 시작하려면 N 또는 상단의 도전 모드를 선택하세요.</p>
-<p>↑ ↓ 기수 내림·올림　← → 롤　A D 러더　W S 출력<br>Space 브레이크　H 랜딩기어　F V 플랩　PgUp PgDn 트림　T 트림 초기화　B 바람<br>C 시점　마우스 오른쪽 드래그로 조종석 시선 이동<br>N 곡예 연습　J 곡예 전환 (착륙 전 수평에서 해제)<br>1–5 기체　P 일시정지　R 재시작　M 소리　L 저사양<br>G EXPERT　X CRAZY　E ENDLESS　같은 모드 키로 자유비행 복귀</p>
+<p>↑ ↓ 기수 내림·올림　← → 롤　A D 러더　W S 출력<br>Space 브레이크　H 랜딩기어　F V 플랩　PgUp PgDn 트림　T 트림 초기화　B 바람<br>C 시점　마우스 오른쪽 드래그로 조종석 시선 이동<br>N 곡예 연습　J 곡예 전환 (착륙 전 수평에서 해제)<br>1–5 기체　P 일시정지　R 재시작　M 소리　L 저사양<br>G EXPERT　X CRAZY　E ENDLESS　Y MISSILE　같은 모드 키로 자유비행 복귀</p>
 <p>왼쪽·오른쪽 표시는 피할 방향입니다. 장애물 가까이 통과하면 추가 점수를 받습니다. 코스 고도 제한은 150 m(약 492 ft)입니다. 초과 후 2초 안에 내려오세요. HOTAS 11번 버튼으로 재시작합니다.</p>
-<p>ENDLESS 게이트 통과 시 일반 +10%, 니어미스(5 m 미만) 또는 곡예(J로 곡예 전환 후 좌우 80° 이상 기울이기) +30%. 중복 충전은 없으며 100%에서 사용합니다. Z 또는 HOTAS 9번을 누르거나 BOOST를 터치하면 3초간 가속합니다. 가속이 끝나면 다시 충전됩니다.</p>
-<p>ENDLESS에서 10초간 생존하면 FOCUS가 충전됩니다. Q 또는 HOTAS 10번을 누르거나 FOCUS를 터치하면 2초간 비행과 장애물이 35% 속도로 느려집니다. 종료 후 다시 10초간 충전합니다.</p>
+<p><b class="teal">MISSILE ESCAPE · Y</b>　15초 후 첫 추격이 시작됩니다. 45초 이후에는 2발, 90초 이후에는 3발이 출발합니다. 빨간 표시는 뒤에서 접근하는 미사일입니다. 조준이 고정되면 옆으로 피하거나 급상승하세요. 8초간 버티거나 미사일을 옆으로 흘려보내면 +1,000점, 장애물에 부딪히게 하면 +2,000점입니다. 피격 시 종료됩니다.</p>
+<p>ENDLESS와 MISSILE 게이트 통과 시 일반 +10%, 니어미스(5 m 미만) 또는 곡예(J로 곡예 전환 후 좌우 80° 이상 기울이기) +30%. 중복 충전은 없으며 100%에서 사용합니다. Z 또는 HOTAS 9번을 누르거나 BOOST를 터치하면 3초간 가속합니다. 가속이 끝나면 다시 충전됩니다.</p>
+<p>ENDLESS와 MISSILE에서 10초간 생존하면 FOCUS가 충전됩니다. Q 또는 HOTAS 10번을 누르거나 FOCUS를 터치하면 2초간 비행과 장애물이 35% 속도로 느려집니다. 종료 후 다시 10초간 충전합니다.</p>
 <p id="device">PC 모드로 HOTAS를 연결하고 버튼을 누르세요.</p>
 <button id="calibrate">HOTAS 축 설정</button><button id="keyboard">키보드 전용</button><button id="quality">저사양 전환</button><button class="primary close">닫기</button></dialog>
 <dialog id="setup"><h2>HOTAS 설정</h2><p id="prompt"></p><p id="axes"></p><button class="primary" id="record">기록</button><button class="close">취소</button></dialog>
 <div id="loading" style="position:fixed;top:42%;width:100%;text-align:center">비행장 준비 중…</div>
 <script>window.addEventListener('error',e=>{document.getElementById('loading').textContent='게임 시작 오류 · '+(e.message||'새로고침 후 다시 시도하세요')})</script>
-<script type="module" src="./app.js?v=8"></script>
+<script type="module" src="./app.js?v=9"></script>
 </body></html>

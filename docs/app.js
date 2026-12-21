@@ -1,7 +1,7 @@
 import {FLEET,ROWS,BLOCKS} from './data.js'
-import {Flight,modes,clamp,rad,ceiling,grace,boostMax,boostDuration,focusDelay,focusDuration} from './flight.js?v=8'
-import {resize,draw} from './scene.js?v=8'
-import {intensity} from './boost-fx.js?v=8'
+import {Flight,modes,clamp,rad,ceiling,grace,boostMax,boostDuration,focusDelay,focusDuration} from './flight.js?v=9'
+import {resize,draw} from './scene.js?v=9'
+import {intensity} from './boost-fx.js?v=9'
 const $=id=>document.getElementById(id)
 const keys=new Set(),down=k=>Number(keys.has(k))
 const names=['경비행기','곡예기','레이싱 프로펠러기','소형 제트기','고출력 제트기']
@@ -12,7 +12,7 @@ const meters=['속도 KT','고도 FT','상승 FPM','출력 %','피치 °','롤 �
   let el=document.createElement('div')
   el.innerHTML='<small>'+n+'</small><b>0</b>';bar.append(el);return el.lastChild
 })
-let roar,filter
+let roar,filter,alarm,tone
 async function unlock(){
   if(audio){if(audio.state==='suspended')audio.resume();return}
   if(!window.AudioContext)return
@@ -20,6 +20,8 @@ async function unlock(){
   const bus=audio.createDynamicsCompressor()
   bus.threshold.value=-8;bus.ratio.value=8;bus.attack.value=.004
   bus.knee.value=6;bus.connect(audio.destination)
+  tone=audio.createOscillator();alarm=audio.createGain();alarm.gain.value=0
+  tone.connect(alarm).connect(bus);tone.start()
   const noise=audio.createBuffer(1,audio.sampleRate*2,audio.sampleRate)
   const samples=noise.getChannelData(0)
   for(let i=0;i<samples.length;i++)samples[i]=2*Math.random()-1
@@ -43,6 +45,13 @@ function mix(quiet){
   if(!audio)return
   const flow=Math.min(1.4,p.v/55),levels=[.24+.34*p.throttle,.10+.23*p.throttle,flow*flow*(.18+.12*p.gear+.004*p.flap),.07+.055*p.throttle]
   const kick=intensity(p.boost),volume=muted||quiet?0:view===1?.42:.73
+  if(p.pursuit){
+    const near=p.pursuit.nearest(p)
+    const urgent=near&&near.d<30
+    const beep=near&&p.t%(urgent?.24:.68)<.12
+    tone.frequency.setTargetAtTime(urgent?1150:770,audio.currentTime,.01)
+    alarm.gain.setTargetAtTime(beep?volume*.14:0,audio.currentTime,.012)
+  }
   const burst=kick*Math.exp(-3*(boostDuration-p.boost))
   levels[0]+=.42*kick;levels[2]+=.26*kick
   filter.frequency.setTargetAtTime(110+kick*(p.kind>2?340:170)+burst*1100,audio.currentTime,.055)
@@ -54,6 +63,7 @@ function mix(quiet){
   })
 }
 function reset(mode=0,kind=p?.kind||0){
+  if(alarm)alarm.gain.setTargetAtTime(0,audio.currentTime,.01)
   p=new Flight(mode,kind);paused=false;view=0;acc=0;look=[0,0];synced=false;keys.clear()
   document.querySelectorAll('[data-mode]').forEach(b=>b.classList.toggle('on',+b.dataset.mode===mode))
   $('choose').textContent=FLEET[kind][0]+' ▾'
@@ -66,7 +76,7 @@ function show(id){
   $(id).showModal()
 }
 function action(k){
-  const mode=['','KeyG','KeyX','KeyE'].indexOf(k)
+  const mode=['','KeyG','KeyX','KeyE','KeyY'].indexOf(k)
   if(mode>0){reset(p.mode===mode?0:mode);return}
   if(/^Digit[1-5]$/.test(k)){reset(p.mode,+k.slice(-1)-1);return}
   switch(k){
@@ -178,6 +188,26 @@ function poll(){
   if(!paused&&!p.done&&synced)p.throttle=clamp(a[3])
   return [dead(a[0]),dead(a[1]),dead(a[2]),btn(0),Number(btn(3))-Number(btn(4))]
 }
+function showRadar(){
+  const chase=p.pursuit,radar=$('radar')
+  radar.hidden=!chase||!!p.done
+  if(radar.hidden)return
+  const near=chase.nearest(p)
+  radar.classList.toggle('danger',!!near)
+  $('wave').textContent='WAVE '+chase.wave
+  const dots=$('targets').children
+  for(let i=0;i<dots.length;i++){
+    const dot=dots[i],m=chase.live[i]
+    dot.style.display=m?'':'none'
+    if(!m)continue
+    dot.setAttribute('cx',clamp((m.x-p.x)*3,-70,70))
+    dot.setAttribute('cy',clamp((p.z+1.4-m.z)*2,-34,34))
+    dot.setAttribute('r',3+4*clamp(1-Math.abs(p.y-m.y)/85))
+  }
+  const side=!near?'':near.x< -2?'◀ 좌측':near.x>2?'우측 ▶':'정후방'
+  $('threat').textContent=near?side+' · '+Math.round(near.d)+' m':'추격까지 '+Math.ceil(chase.next-p.t)+'초'
+  $('evade').textContent=chase.until>p.t?chase.message:near?(near.locked?'조준 고정 · 회피!':chase.live.length+'발 접근 중'):'회피 '+chase.evaded+'회'
+}
 function hud(){
   const num=n=>Math.round(n)
   const pad=stick&&!keyboard?(layout?'HOTAS'+(synced?'':' · 출력 맞춤'):'HOTAS · 조작법에서 설정'):'키보드'
@@ -198,8 +228,9 @@ function hud(){
   $('shade').style.opacity=p.black
   $('bonus').textContent=p.t<p.until?p.note:''
   $('goal').innerHTML=''
+  showRadar()
   const gauge=$('boost')
-  gauge.hidden=p.mode!==3||!!p.done
+  gauge.hidden=!p.endless||!!p.done
   const focus=$('focus'),slowing=p.focus>0,charged=p.focusCharge>=focusDelay
   focus.hidden=gauge.hidden
   document.body.classList.toggle('slowing',slowing&&!focus.hidden&&!paused)
@@ -216,14 +247,14 @@ function hud(){
   }
   if(p.mode&&!p.done){
     const ob=p.obstacle(p.i),after=p.i+1<p.total?p.obstacle(p.i+1).label:'결승'
-    const time=p.mode===3?((p.y+920)/1000).toFixed(2)+' km':(p.time-p.t).toFixed(1)+' s'
-    const count=p.mode===3?p.i:p.i+'/'+p.total
+    const time=p.endless?((p.y+920)/1000).toFixed(2)+' km':(p.time-p.t).toFixed(1)+' s'
+    const count=p.endless?p.i:p.i+'/'+p.total
     $('goal').innerHTML=ob.label+'　'+Math.max(0,num(ob.y-p.y))+' m　·　'+time+'<small>'+count+'　'+num(p.score)+' 점　|　다음 '+after+'</small>'
   }
   $('end').hidden=!p.done&&!paused
   if(!$('end').hidden){
     $('end').querySelector('h2').textContent=p.done||'일시정지'
-    $('end').querySelector('p').textContent=modes[p.mode]+'　'+num(p.score)+' 점　'+p.t.toFixed(1)+' s'
+    $('end').querySelector('p').textContent=modes[p.mode]+'　'+num(p.score)+' 점　'+p.t.toFixed(1)+' s'+(p.pursuit?' · 회피 '+p.pursuit.evaded+'회':'')
     $('resume').textContent=p.done?(stick&&!keyboard?'다시 도전 (R / HOTAS 11)':'다시 도전 (R)'):'계속 (P)'
   }
 }

@@ -1,6 +1,6 @@
 import * as T from './three.module.min.js'
-import {exhaust,updateEffects} from './boost-fx.js?v=8'
-import {river,rad,clamp,ceiling} from './flight.js?v=8'
+import {exhaust,updateEffects} from './boost-fx.js?v=9'
+import {river,rad,clamp,ceiling} from './flight.js?v=9'
 import {FLEET} from './data.js'
 const {sin,cos,PI}=Math
 const scene=new T.Scene(),cam=new T.PerspectiveCamera(56,1,.08,14000)
@@ -233,5 +233,38 @@ export function draw(p,view,look){
     cam.lookAt(hero.position.clone().addScaledVector(dir,view===2?0:7))
     if(!view&&!p.acro)cam.rotateZ(-p.bank*rad*.1)
   }
+  displayChase(p)
   dome.position.copy(cam.position);renderer.render(scene,cam)
+}
+
+// Pool the three possible pursuers and their short-lived impacts.
+const chasePool=Array.from({length:3},()=>{
+  const body=group()
+  box(body,0,0,1.1,.32,.32,1.3,0xe8e9ee,ball)
+  box(body,0,0,.23,.32,.32,.51,0xff3024,ball)
+  box(body,0,0,1.96,1.5,.09,.68,0xda2518)
+  box(body,0,0,1.96,.09,1.5,.68,0xda2518)
+  const flare=box(body,0,0,3,.23,.23,1.2,0xffb019,ball)
+  flare.material=new T.MeshBasicMaterial({color:0xffb22e})
+  const blast=new T.Mesh(ball,new T.MeshBasicMaterial({color:0xff9130,transparent:true,depthWrite:false}))
+  scene.add(blast)
+  return {body,blast,flare}
+})
+function displayChase(p){
+  for(let i=0;i<3;i++){
+    const {body,blast,flare}=chasePool[i]
+    const m=p.pursuit?.live[i],b=p.pursuit?.bursts[i]
+    body.visible=!!m;blast.visible=!!b
+    if(m){
+      body.position.set(m.x,m.z,-m.y)
+      flare.scale.z=1.4+.32*sin(p.t*47+i)
+    }
+    if(b){
+      const t=(p.t-b.t)/.65
+      blast.position.set(b.x,b.z,-b.y)
+      blast.scale.setScalar(1+8*Math.sqrt(t))
+      blast.material.opacity=1-t
+      blast.material.color.setRGB(1,.8*(1-t),.1)
+    }
+  }
 }

@@ -1,3 +1,4 @@
+import {Pursuit} from './pursuit.js'
 import {BLOCKS,MOTION,ROWS,FLEET} from './data.js'
 import {Quaternion,Euler,Vector3} from './three.module.min.js'
 import {hull,clearance} from './hull.js'
@@ -8,12 +9,14 @@ export function river(y){
   const [a,w]=ROWS[i-1]||[0,60],[b,v]=ROWS[i]
   return [a+(b-a)*(u-i),w+(v-w)*(u-i)]
 }
-export const modes=['자유비행','EXPERT','CRAZY','ENDLESS']
+export const modes=['자유비행','EXPERT','CRAZY','ENDLESS','MISSILE ESCAPE']
 export const ceiling=150, grace=2
 export const focusDelay=10, focusDuration=2, focusRate=.35
 export const boostMax=100, boostDuration=3
 export class Flight{
   constructor(mode=0,kind=0){
+    this.endless=mode===3||mode===4
+    this.pursuit=mode===4?new Pursuit():null
     this.mode=mode;this.kind=kind;this.stats=FLEET[kind]
     this.body=hull(kind,this.stats[4])
     this.focusCharge=0;this.focus=0
@@ -26,10 +29,10 @@ export class Flight{
     this.weather=mode?2:1;this.wind=0;this.acro=false
     this.q=new Quaternion();this.rot=new Euler(0,0,0,'YXZ');this.f=new Vector3()
     this.time=mode===1?100:mode===2?102:Infinity
-    this.total=[0,BLOCKS.length,ROWS.length,Infinity][mode]
+    this.total=[0,BLOCKS.length,ROWS.length,Infinity,Infinity][mode]
     this.i=this.score=this.combo=this.until=0;this.gap=Infinity
     this.done='';this.note='';this.rows=new Map();this.over=0
-    if(mode===3){this.next=-920;this.cx=0;this.extend()}
+    if(this.endless){this.next=-920;this.cx=0;this.extend()}
   }
   extend(){
     for(let j=this.i;j<this.i+8;j++)if(!this.rows.has(j)){
@@ -66,13 +69,13 @@ export class Flight{
     return {y,label:['터널','낙석','회전 날개','리프트','이동문','붕괴 다리'][k],boxes,x}
   }
   focusNow(){
-    if(this.mode!==3||this.done||this.focus>0||this.focusCharge<focusDelay)return
+    if(!this.endless||this.done||this.focus>0||this.focusCharge<focusDelay)return
     this.focusCharge=0;this.focus=focusDuration
   }
   // Only called during live gameplay. Split the last slow frame at expiry.
   simulationDelta(seconds){
     if(this.done)return 0
-    if(this.mode!==3)return min(.1,seconds)
+    if(!this.endless)return min(.1,seconds)
     const slow=min(seconds,this.focus),normal=seconds-slow
     this.focus-=slow
     if(this.focus<1e-9)this.focus=0
@@ -81,7 +84,7 @@ export class Flight{
     return min(.1,seconds)*(seconds>0?(slow*focusRate+normal)/seconds:1)
   }
   ignite(){
-    if(this.mode!==3||this.done||this.boost>0||this.charge<boostMax)return
+    if(!this.endless||this.done||this.boost>0||this.charge<boostMax)return
     this.charge=0;this.boost=boostDuration
   }
   toggle(){
@@ -108,7 +111,7 @@ export class Flight{
     const limit=this.acro||this.kind?cap:105
     const extra=this.boost>0?7+power*.6:0
     // Let excess speed bleed off after boost instead of snapping to the cap.
-    const top=extra?limit*1.25:this.mode===3?max(limit,v-10*dt):limit
+    const top=extra?limit*1.25:this.endless?max(limit,v-10*dt):limit
     if(this.acro){
       const auth=clamp(v/32,.2),pr=(this.e*52*rate+this.trim)*auth
       const turn=this.rot.set(pr*rad*dt,-this.rudder*32*rad*dt,-this.r*145*rate*auth*rad*dt,'YXZ')
@@ -138,7 +141,7 @@ export class Flight{
       this.h+=dt*(this.rudder*(air?8:22)*clamp(v/7)+lift*sin(this.bank*rad)/max(19,v)/rad)
       this.x+=(v*sin(this.h*rad)+this.wind*clamp(this.z/8))*dt;this.y+=v*cos(this.h*rad)*dt
     }
-    if(this.mode===3){
+    if(this.endless){
       if(this.boost>0)this.boost=this.boost<=dt+1e-9?0:this.boost-dt
     }
     this.z+=this.vs*dt
@@ -149,6 +152,7 @@ export class Flight{
       this.air=false;this.vs=0
     }else{this.air=true;this.landed=false}
     if(this.mode&&!this.done)this.check(old,dt)
+    if(this.pursuit&&!this.done)this.pursuit.step(this,dt,this.y-old)
   }
   check(old,dt){
     const z=this.z+1.4
@@ -180,7 +184,7 @@ export class Flight{
       const gap=clearance(this.body.parts,this.x-x,z-alt,y-this.y,a,b,d,angle)
       if(gap<=0){this.done='장애물 충돌';return}
       this.gap=min(this.gap,gap);this.inverted||=abs(this.bank)>150
-      if(this.mode===3&&this.acro&&abs(this.bank)>=80)this.stunt=true
+      if(this.endless&&this.acro&&abs(this.bank)>=80)this.stunt=true
     }
     if(this.mode===2&&bottom<11&&this.v>30)this.score+=50*dt
     if(this.y>y+Math.max(...boxes.map(b=>b[4]))+back){
@@ -188,7 +192,7 @@ export class Flight{
       this.combo=bonus?min(5,this.combo+1):0
       const earned=(this.mode===1?100:150)+Math.round(min(this.v,65))+bonus*this.combo+(this.inverted?1000:0)
       this.score+=earned;this.note=(bonus?'NEAR MISS ×'+this.combo+'   ':'')+(this.inverted?'배면   ':'')+'+'+earned
-      if(this.mode===3){
+      if(this.endless){
         if(this.stunt&&!this.inverted)this.note+='  곡예'
         if(!this.boost&&this.charge<boostMax){
           const gain=min(boostMax-this.charge,bonus||this.stunt||this.inverted?30:10)
@@ -199,7 +203,7 @@ export class Flight{
       }
       this.until=this.t+1.35;this.gap=Infinity;this.inverted=false
       this.i++
-      if(this.mode===3)this.extend()
+      if(this.endless)this.extend()
       if(this.i===this.total)this.done='완주 성공'
     }
   }
