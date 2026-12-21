@@ -1,7 +1,7 @@
 import {FLEET,ROWS,BLOCKS} from './data.js'
-import {Flight,modes,clamp,rad,ceiling,grace,boostDistance,boostDuration} from './flight.js?v=4'
-import {resize,draw} from './scene.js?v=5'
-import {intensity} from './boost-fx.js'
+import {Flight,modes,clamp,rad,ceiling,grace,boostMax,boostDuration} from './flight.js?v=6'
+import {resize,draw} from './scene.js?v=6'
+import {intensity} from './boost-fx.js?v=6'
 const $=id=>document.getElementById(id)
 const keys=new Set(),down=k=>Number(keys.has(k))
 const names=['경비행기','곡예기','레이싱 프로펠러기','소형 제트기','고출력 제트기']
@@ -196,11 +196,11 @@ function hud(){
   const gauge=$('boost')
   gauge.hidden=p.mode!==3||!!p.done
   if(!gauge.hidden){
-    const active=p.boost>0,ready=p.charge>=boostDistance
+    const active=p.boost>0,ready=p.charge>=boostMax
     gauge.disabled=paused||!ready
     gauge.classList.toggle('active',active)
-    $('fill').style.transform='scaleX('+(active?p.boost/boostDuration:p.charge/boostDistance)+')'
-    $('status').textContent=active?'가속 중 '+(Math.ceil(p.boost*10)/10).toFixed(1)+' s':ready?'사용 가능':Math.floor(p.charge)+' / '+boostDistance+' m'
+    $('fill').style.transform='scaleX('+(active?p.boost/boostDuration:p.charge/boostMax)+')'
+    $('status').textContent=active?'가속 중 '+(Math.ceil(p.boost*10)/10).toFixed(1)+' s':ready?'사용 가능':p.charge+'%'
   }
   if(p.mode&&!p.done){
     const ob=p.obstacle(p.i),after=p.i+1<p.total?p.obstacle(p.i+1).label:'결승'

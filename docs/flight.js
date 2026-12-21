@@ -10,12 +10,12 @@ export function river(y){
 }
 export const modes=['자유비행','EXPERT','CRAZY','ENDLESS']
 export const ceiling=150, grace=2
-export const boostDistance=500, boostDuration=3
+export const boostMax=100, boostDuration=3
 export class Flight{
   constructor(mode=0,kind=0){
     this.mode=mode;this.kind=kind;this.stats=FLEET[kind]
     this.body=hull(kind,this.stats[4])
-    this.charge=0;this.boost=0
+    this.charge=0;this.boost=0;this.stunt=false;this.inverted=false
     this.x=0;this.y=-920;this.z=mode===2?48:mode?58:0
     this.air=!!mode;this.v=mode?45:0;this.vs=this.h=this.pitch=this.bank=this.t=0
     this.gear=this.targetGear=mode?0:1;this.flap=this.targetFlap=this.trim=0
@@ -64,7 +64,7 @@ export class Flight{
     return {y,label:['터널','낙석','회전 날개','리프트','이동문','붕괴 다리'][k],boxes,x}
   }
   ignite(){
-    if(this.mode!==3||this.done||this.boost>0||this.charge<boostDistance)return
+    if(this.mode!==3||this.done||this.boost>0||this.charge<boostMax)return
     this.charge=0;this.boost=boostDuration
   }
   toggle(){
@@ -123,7 +123,6 @@ export class Flight{
     }
     if(this.mode===3){
       if(this.boost>0)this.boost=this.boost<=dt+1e-9?0:this.boost-dt
-      else this.charge=min(boostDistance,this.charge+max(0,this.y-old))
     }
     this.z+=this.vs*dt
     if(this.z<=0){
@@ -164,6 +163,7 @@ export class Flight{
       const gap=clearance(this.body.parts,this.x-x,z-alt,y-this.y,a,b,d,angle)
       if(gap<=0){this.done='장애물 충돌';return}
       this.gap=min(this.gap,gap);this.inverted||=abs(this.bank)>150
+      if(this.mode===3&&this.acro&&abs(this.bank)>=80)this.stunt=true
     }
     if(this.mode===2&&bottom<11&&this.v>30)this.score+=50*dt
     if(this.y>y+Math.max(...boxes.map(b=>b[4]))+back){
@@ -171,6 +171,15 @@ export class Flight{
       this.combo=bonus?min(5,this.combo+1):0
       const earned=(this.mode===1?100:150)+Math.round(min(this.v,65))+bonus*this.combo+(this.inverted?1000:0)
       this.score+=earned;this.note=(bonus?'NEAR MISS ×'+this.combo+'   ':'')+(this.inverted?'배면   ':'')+'+'+earned
+      if(this.mode===3){
+        if(this.stunt&&!this.inverted)this.note+='  곡예'
+        if(!this.boost&&this.charge<boostMax){
+          const gain=min(boostMax-this.charge,bonus||this.stunt||this.inverted?30:10)
+          this.charge+=gain
+          this.note+='\nBOOST +'+gain+'%'
+        }
+        this.stunt=false
+      }
       this.until=this.t+1.35;this.gap=Infinity;this.inverted=false
       this.i++
       if(this.mode===3)this.extend()

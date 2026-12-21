@@ -15,32 +15,32 @@ for(let kind=0;kind<5;kind++)for(const acro of [false,true]){
   }
   const p=make(),baseline=make()
   p.ignite();assert.equal(p.boost,0)
-  fly(p,1);assert.ok(Math.abs(p.charge-(p.y+920))<1e-8)
-  p.charge=499;fly(p,1);p.ignite();assert.equal(p.boost,0)
-  fly(p,2);assert.equal(p.charge,500)
+  fly(p,1);assert.equal(p.charge,0)
+  p.charge=90;fly(p,1);p.ignite();assert.equal(p.boost,0)
+  fly(p,2);assert.equal(p.charge,90);p.charge=100
   fly(baseline,4)
   p.ignite();assert.equal(p.boost,3)
   fly(p,359);assert.ok(p.boost>0);p.ignite()
   fly(p,1);fly(baseline,360)
   assert.equal(p.boost,0);assert.equal(p.charge,0)
   assert.ok(p.v>baseline.v+5);assert.equal(p.done,'')
-  fly(p,1);assert.ok(p.charge>0)
+  fly(p,1);assert.equal(p.charge,0)
 }
 for(const m of [0,1,2]){
   const p=new Flight(m)
   fly(p,20);assert.equal(p.charge,0)
-  p.charge=500;p.ignite();assert.equal(p.boost,0)
+  p.charge=100;p.ignite();assert.equal(p.boost,0)
 }
 const src=readFileSync('docs/app.js','utf8')
 const pad={id:'HOTAS One',index:0,axes:[0,0,0,0],buttons:Array.from({length:10},()=>({pressed:false}))}
-const p=new Flight(3);p.charge=500
+const p=new Flight(3);p.charge=100
 const build=new Function('navigator','p','localStorage','deviceKey','dialog',
   'let stick=null,layout=null,previous=[],keyboard=false,synced=false,paused=false,ui=0;'+
   src.slice(src.indexOf('function action('),src.indexOf('for(const [id,key]'))+
   src.slice(src.indexOf('function poll()'),src.indexOf('function hud()'))+';return {poll,action}')
 const {poll,action}=build({getGamepads:()=>[pad]},p,{getItem:()=>null},()=>'',()=>false)
 poll();pad.buttons[9].pressed=true;poll();assert.equal(p.boost,3)
-p.boost=0;p.charge=500;poll();assert.equal(p.boost,0)
+p.boost=0;p.charge=100;poll();assert.equal(p.boost,0)
 action('KeyZ');assert.equal(p.boost,3)
 console.log('Boost checks passed')
 import {exhaust,updateEffects,intensity} from './docs/boost-fx.js'
@@ -72,3 +72,36 @@ p.boost=2;mix(false);assert.ok(roar.gain.value>0)
 mix(true);assert.equal(roar.gain.value,0)
 p.boost=0;mix(false);assert.equal(roar.gain.value,0)
 console.log('Boost effects checks passed')
+
+// Use fixed gate geometry so the normal and close passes are deterministic.
+function gate(sim,edge=25,bank=0){
+  const y=sim.y+20
+  sim.obstacle=i=>({y:y+200*(i-sim.i),boxes:[[edge+5,y,56,5,6,60,0]]})
+  sim.acro=bank!==0;sim.bank=bank
+  const before=sim.charge
+  sim.y=y;sim.check(y-1,dt)
+  assert.equal(sim.charge,before)
+  if(sim.done)return
+  sim.bank=0
+  sim.y=y+15;sim.check(y+14,dt)
+  assert.equal(sim.done,'')
+}
+for(let kind=0;kind<5;kind++){
+  const normal=new Flight(3,kind)
+  for(let n=1;n<=10;n++){
+    gate(normal)
+    assert.equal(normal.charge,n*10)
+  }
+  normal.ignite();gate(normal,7)
+  assert.equal(normal.charge,0)
+  const skill=new Flight(3,kind)
+  gate(skill,7);assert.equal(skill.charge,30)
+  gate(skill,25,-80);assert.equal(skill.charge,60)
+  gate(skill,7,180);assert.equal(skill.charge,90)
+  gate(skill,25,90);assert.equal(skill.charge,100)
+  gate(skill);assert.equal(skill.charge,100)
+  const crash=new Flight(3,kind)
+  gate(crash,0)
+  assert.ok(crash.done);assert.equal(crash.charge,0)
+}
+console.log('Gate boost rewards passed')
