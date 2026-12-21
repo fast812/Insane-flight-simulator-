@@ -10,10 +10,12 @@ export function river(y){
 }
 export const modes=['자유비행','EXPERT','CRAZY','ENDLESS']
 export const ceiling=150, grace=2
+export const boostDistance=500, boostDuration=3
 export class Flight{
   constructor(mode=0,kind=0){
     this.mode=mode;this.kind=kind;this.stats=FLEET[kind]
     this.body=hull(kind,this.stats[4])
+    this.charge=0;this.boost=0
     this.x=0;this.y=-920;this.z=mode===2?48:mode?58:0
     this.air=!!mode;this.v=mode?45:0;this.vs=this.h=this.pitch=this.bank=this.t=0
     this.gear=this.targetGear=mode?0:1;this.flap=this.targetFlap=this.trim=0
@@ -61,6 +63,10 @@ export class Flight{
     else boxes.push([x,y,9+z,w,d,22,0],[x,y,133+z,w,d,52,0])
     return {y,label:['터널','낙석','회전 날개','리프트','이동문','붕괴 다리'][k],boxes,x}
   }
+  ignite(){
+    if(this.mode!==3||this.done||this.boost>0||this.charge<boostDistance)return
+    this.charge=0;this.boost=boostDuration
+  }
   toggle(){
     if(!this.air||this.done)return
     if(this.acro&&(abs(this.bank)>75||abs(this.pitch)>25))return
@@ -82,6 +88,10 @@ export class Flight{
     this.r+=(r-this.r)*f;this.e+=(e-this.e)*f;this.rudder+=(y-this.rudder)*f
     this.black=clamp(this.black+dt*(abs(this.g)>6?.65:-.85),0,.82)
     const [,cap,power,rate]=this.stats, v=this.v,old=this.y
+    const limit=this.acro||this.kind?cap:105
+    const extra=this.boost>0?7+power*.6:0
+    // Let excess speed bleed off after boost instead of snapping to the cap.
+    const top=extra?limit*1.25:this.mode===3?max(limit,v-10*dt):limit
     if(this.acro){
       const auth=clamp(v/32,.2),pr=(this.e*52*rate+this.trim)*auth
       const turn=this.rot.set(pr*rad*dt,-this.rudder*32*rad*dt,-this.r*145*rate*auth*rad*dt,'YXZ')
@@ -90,7 +100,7 @@ export class Flight{
       this.pitch=this.rot.x/rad;this.bank=-this.rot.z/rad;this.h=-this.rot.y/rad
       this.g=this.f.set(0,1,0).applyQuaternion(this.q).y+v*pr*rad/9.81
       this.f.set(0,0,-1).applyQuaternion(this.q)
-      this.v=clamp(v+dt*(power*(this.throttle-(v/cap)**2)-5*this.f.y-.02*abs(this.g)-this.gear*.65-this.flap*.025),0,cap)
+      this.v=clamp(v+dt*(extra+power*(this.throttle-(v/cap)**2)-5*this.f.y-.02*abs(this.g)-this.gear*.65-this.flap*.025),0,top)
       this.vs=this.v*this.f.y+vert-max(0,28-v)*.9
       this.x+=(this.v*this.f.x+this.wind)*dt;this.y-=this.v*this.f.z*dt
     }else{
@@ -107,9 +117,13 @@ export class Flight{
       let az=normal*cos(gamma)-drag*sin(gamma)+thrust*sin(this.pitch*rad)-9.81
       let ax=thrust*cos(this.pitch*rad)-drag*cos(gamma)-normal*sin(gamma)
       if(!air){ax-=.32+6*brake;if(this.pitch<2)az=min(0,az)}
-      this.vs+=az*dt;this.v=clamp(v+dt*ax,0,this.kind?cap:105)
+      this.vs+=az*dt;this.v=clamp(v+dt*(ax+extra),0,top)
       this.h+=dt*(this.rudder*(air?8:22)*clamp(v/7)+lift*sin(this.bank*rad)/max(19,v)/rad)
       this.x+=(v*sin(this.h*rad)+this.wind*clamp(this.z/8))*dt;this.y+=v*cos(this.h*rad)*dt
+    }
+    if(this.mode===3){
+      if(this.boost>0)this.boost=this.boost<=dt+1e-9?0:this.boost-dt
+      else this.charge=min(boostDistance,this.charge+max(0,this.y-old))
     }
     this.z+=this.vs*dt
     if(this.z<=0){

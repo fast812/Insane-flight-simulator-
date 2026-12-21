@@ -1,5 +1,5 @@
 import * as T from './three.module.min.js'
-import {river,rad,clamp,ceiling} from './flight.js?v=3'
+import {river,rad,clamp,ceiling} from './flight.js?v=4'
 import {FLEET} from './data.js'
 const {sin,cos,PI}=Math
 const scene=new T.Scene(),cam=new T.PerspectiveCamera(56,1,.08,14000)

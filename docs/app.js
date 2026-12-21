@@ -1,6 +1,6 @@
 import {FLEET,ROWS,BLOCKS} from './data.js'
-import {Flight,modes,clamp,rad,ceiling,grace} from './flight.js?v=3'
-import {resize,draw} from './scene.js?v=3'
+import {Flight,modes,clamp,rad,ceiling,grace,boostDistance,boostDuration} from './flight.js?v=4'
+import {resize,draw} from './scene.js?v=4'
 const $=id=>document.getElementById(id)
 const keys=new Set(),down=k=>Number(keys.has(k))
 const names=['경비행기','곡예기','레이싱 프로펠러기','소형 제트기','고출력 제트기']
@@ -29,6 +29,7 @@ async function unlock(){
 function mix(quiet){
   if(!audio)return
   const flow=Math.min(1.4,p.v/55),levels=[.24+.34*p.throttle,.10+.23*p.throttle,flow*flow*(.18+.12*p.gear+.004*p.flap),.07+.055*p.throttle]
+  if(p.boost>0){levels[0]+=.25;levels[2]+=.2}
   sources.forEach(({src,gain},i)=>{
     gain.gain.setTargetAtTime(muted||quiet?0:levels[i]*(view===1?.42:.73),audio.currentTime,.04)
     src.playbackRate.setTargetAtTime(i===2?.7+.46*flow:p.rpm/1800,audio.currentTime,.05)
@@ -52,6 +53,7 @@ function action(k){
   if(/^Digit[1-5]$/.test(k)){reset(p.mode,+k.slice(-1)-1);return}
   switch(k){
     case 'KeyR':reset(p.mode);break
+    case 'KeyZ':if(!paused&&!dialog())p.ignite();break
     case 'KeyP':paused=!paused;keys.clear();break
     case 'KeyM':muted=!muted;break
     case 'KeyC':view=(view+1)%3;look=[0,0];break
@@ -69,6 +71,7 @@ function action(k){
 }
 for(const [id,key] of Object.entries({sound:'KeyM',restart:'KeyR',camera:'KeyC',quality:'KeyL'}))$(id).onclick=()=>action(key)
 $('help').onclick=()=>show('guide')
+$('boost').onclick=()=>action('KeyZ')
 $('choose').onclick=()=>{
   $('choices').replaceChildren()
   FLEET.forEach(([name],i)=>{
@@ -138,8 +141,11 @@ function poll(){
   stick=next
   const btn=i=>!!stick?.buttons[i]?.pressed
   const restart=btn(8)&&!previous[8]
+  const ignite=btn(9)&&!previous[9]
+  previous[9]=btn(9)
   previous[8]=btn(8)
   if(restart&&!keyboard&&!dialog())action('KeyR')
+  else if(ignite&&!keyboard&&!dialog())action('KeyZ')
   if(!stick||!layout||keyboard||dialog())return [0,0,0,false,0]
   const a=layout.map(([i,lo,hi])=>(stick.axes[i]-lo)/(hi-lo))
   const dead=v=>clamp(Math.sign(v)*Math.max(0,Math.abs(v)-.11)/.89,-1,1)
@@ -169,6 +175,15 @@ function hud(){
   $('shade').style.opacity=p.black
   $('bonus').textContent=p.t<p.until?p.note:''
   $('goal').innerHTML=''
+  const gauge=$('boost')
+  gauge.hidden=p.mode!==3||!!p.done
+  if(!gauge.hidden){
+    const active=p.boost>0,ready=p.charge>=boostDistance
+    gauge.disabled=paused||!ready
+    gauge.classList.toggle('active',active)
+    $('fill').style.transform='scaleX('+(active?p.boost/boostDuration:p.charge/boostDistance)+')'
+    $('status').textContent=active?'가속 중 '+(Math.ceil(p.boost*10)/10).toFixed(1)+' s':ready?'사용 가능':Math.floor(p.charge)+' / '+boostDistance+' m'
+  }
   if(p.mode&&!p.done){
     const ob=p.obstacle(p.i),after=p.i+1<p.total?p.obstacle(p.i+1).label:'결승'
     const time=p.mode===3?((p.y+920)/1000).toFixed(2)+' km':(p.time-p.t).toFixed(1)+' s'
