@@ -1,3 +1,4 @@
+import {cliffX} from './docs/canyon.js'
 import assert from 'node:assert/strict'
 import {Flight} from './docs/flight.js'
 
@@ -7,10 +8,11 @@ function check(p){
 }
 
 for(let kind=0;kind<5;kind++){
-  for(const [mode,width] of [[1,68],[2,60],[3,80]]){
+  for(const [mode,width] of [[1,68],[2,60],[3],[4]]){
     for(const side of [-1,1]){
       const p=new Flight(mode,kind)
-      p.x=side*(width-3.9*p.stats[4])
+      const edge=p.endless?cliffX(p.y,p.z+1.4,side):side*width
+      p.x=edge-side*3.9*p.stats[4]
       p.bank=side*65
       assert.equal(check(p),'','banked wing clears wall')
       p.bank=0

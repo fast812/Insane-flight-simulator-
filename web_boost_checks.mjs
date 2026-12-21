@@ -1,3 +1,4 @@
+import {canyon} from './docs/canyon.js'
 import assert from 'node:assert/strict'
 import {Flight} from './docs/flight.js'
 import {readFileSync} from 'node:fs'
@@ -76,7 +77,8 @@ console.log('Boost effects checks passed')
 // Use fixed gate geometry so the normal and close passes are deterministic.
 function gate(sim,edge=25,bank=0){
   const y=sim.y+20
-  sim.obstacle=i=>({y:y+200*(i-sim.i),boxes:[[edge+5,y,56,5,6,60,0]]})
+  sim.x=canyon(y)[0]
+  sim.obstacle=i=>({y:y+200*(i-sim.i),boxes:[[sim.x+edge+5,y,56,5,6,60,0]]})
   sim.acro=bank!==0;sim.bank=bank
   const before=sim.charge
   sim.y=y;sim.check(y-1,dt)

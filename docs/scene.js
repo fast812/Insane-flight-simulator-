@@ -1,9 +1,9 @@
 import {canyonMesh} from './canyon-mesh.js'
 import {canyon} from './canyon.js'
-import {maxShots} from './volley.js?v=12'
+import {maxShots} from './volley.js?v=13'
 import * as T from './three.module.min.js'
-import {exhaust,updateEffects} from './boost-fx.js?v=12'
-import {river,rad,clamp,ceiling} from './flight.js?v=12'
+import {exhaust,updateEffects} from './boost-fx.js?v=13'
+import {river,rad,clamp,ceiling} from './flight.js?v=13'
 import {FLEET} from './data.js'
 const {sin,cos,PI}=Math
 const scene=new T.Scene(),cam=new T.PerspectiveCamera(56,1,.08,14000)
@@ -150,7 +150,7 @@ function clear(node){node.traverse(child=>{if(child.isInstancedMesh)child.dispos
 function walls(mode,j){
   const g=group(track),base=j*340
   box(g,0,mode===1?-.5:7.5,-base-170,500,1,340,mode===1?0x495868:0x168598)
-  if(mode===4){
+  if(mode===3||mode===4){
     for(let n=0;n<36;n++){
       const y=base+random()*340,[x,w]=canyon(y)
       const ripple=box(g,x+(random()*2-1)*w,8.04,-y,.3+random(),.05,2+random()*8,0x60afbb)

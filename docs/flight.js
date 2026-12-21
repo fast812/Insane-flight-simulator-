@@ -1,5 +1,5 @@
-import {canyon,cliffX} from './canyon.js'
-import {Volley} from './volley.js?v=12'
+import {canyon,cliffX,stride} from './canyon.js'
+import {Volley} from './volley.js?v=13'
 import {BLOCKS,MOTION,ROWS,FLEET} from './data.js'
 import {Quaternion,Euler,Vector3} from './three.module.min.js'
 import {hull,clearance} from './hull.js'
@@ -33,13 +33,34 @@ export class Flight{
     this.total=[0,BLOCKS.length,ROWS.length,Infinity,Infinity][mode]
     this.i=this.score=this.combo=this.until=0;this.gap=Infinity
     this.done='';this.note='';this.rows=new Map();this.over=0
-    if(mode===3){this.next=-920;this.cx=0;this.extend()}
+    if(mode===3){this.next=-920;this.extend()}
   }
   extend(){
     for(let j=this.i;j<this.i+8;j++)if(!this.rows.has(j)){
-      let level=min(1,j/45)
-      this.next+=240-65*level;this.cx=clamp(this.cx+(Math.random()>.5?1:-1)*(15+9*Math.random()),-35,35)
-      this.rows.set(j,[this.next,this.cx,34-13*level,Math.floor(Math.random()*6),Math.random()*6])
+      const level=min(1,j/45)
+      this.next+=1.15*(240-65*level)
+      const y=this.next,kind=Math.floor(Math.random()*6)
+      const [center]=canyon(y)
+      // Fit the opening across the entire gate depth. The canyon is linear
+      // between mesh seams; its rock faces can extend 2.8 m into the channel.
+      let depth=kind===0?30:6,left,right,turn
+      for(;;){
+        left=-Infinity;right=Infinity;turn=0
+        for(let at=y-depth;;at=min(y+depth,(Math.floor(at/stride)+1)*stride)){
+          const [x,w]=canyon(at)
+          left=max(left,x-w+4);right=min(right,x+w-4)
+          turn=max(turn,abs(x-center))
+          if(at===y+depth)break
+        }
+        if(depth<=6||turn<=12&&min(center-left,right-center)>=24)break
+        depth-=3
+      }
+      const room=min(center-left,right-center)
+      const width=min(34-13*level,room)
+      const margin=max(0,min(room-width,width-turn-9))
+      const motion=kind===4?min(7,margin):0
+      const offset=(Math.random()*2-1)*min(14,margin-motion)
+      this.rows.set(j,{y,x:center+offset,width,kind,depth,motion,phase:Math.random()*6})
     }
     this.rows.delete(this.i-3)
   }
@@ -59,10 +80,11 @@ export class Flight{
       if(k==='D'){l=9*wave;u=h+l}
       return {y,label:({L:'왼쪽',R:'오른쪽',B:'다리 아래',D:'수문 위'})[k],boxes:[[(a+b)/2,y,(l+u)/2,(b-a)/2,7,(u-l)/2,0]]}
     }
-    let [y,x,w,k,phase]=this.rows.get(i),wave=sin(phase+this.t*(1+min(i,50)*.015))
-    if(k===4)x+=7*wave
-    const a=x-w,b=x+w,d=k===0?30:6,z=k===3?11*wave:0
-    const boxes=[[(a-80)/2,y,85,(a+80)/2,d,90,0],[(80+b)/2,y,85,(80-b)/2,d,90,0]]
+    const {y,x:origin,width:w,kind:k,phase,depth:d,motion}=this.rows.get(i)
+    const wave=sin(phase+this.t*(1+min(i,50)*.015))
+    const x=origin+motion*wave,z=k===3?11*wave:0
+    // Fixed-size side panels move with the opening and terminate inside rock.
+    const boxes=[[x-w-60,y,85,60,d,90,0],[x+w+60,y,85,60,d,90,0]]
     if(k===1)boxes.push([x,y,111-(this.t*23+phase*20)%132,6,6,6,0])
     else if(k===2)boxes.push([x,y,56,w,2,1.5,this.t*48*rad+phase])
     else if(k===5)boxes.push([x,y,94-24*clamp(1.5-abs((this.t*.4+phase)%3-1.5)),w,6,17,0])
@@ -141,7 +163,7 @@ export class Flight{
       this.vs+=az*dt;this.v=clamp(v+dt*(ax+extra),0,top)
       this.h+=dt*(this.rudder*(air?8:22)*clamp(v/7)+lift*sin(this.bank*rad)/max(19,v)/rad)
       // Give faster aircraft enough bank authority for the same bends.
-      if(this.volley&&air)this.h+=dt*max(0,v-48)*.20*sin(this.bank*rad)
+      if(this.endless&&air)this.h+=dt*max(0,v-48)*.20*sin(this.bank*rad)
       this.x+=(v*sin(this.h*rad)+this.wind*clamp(this.z/8))*dt;this.y+=v*cos(this.h*rad)*dt
     }
     if(this.endless){
@@ -160,18 +182,18 @@ export class Flight{
   check(old,dt){
     const z=this.z+1.4
     this.body.pose(this.pitch*rad,this.h*rad,this.bank*rad)
-    const [cx,width]=this.volley?canyon(this.y):this.mode===2?river(this.y):[0,this.mode===1?68:80]
+    const [cx,width]=this.endless?canyon(this.y):this.mode===2?river(this.y):[0,this.mode===1?68:80]
     let bottom=Infinity,back=0,front=0
     for(const {world:[o,a,b,f]} of this.body.parts){
       bottom=min(bottom,z+o.y-abs(a.y)-abs(b.y)-abs(f.y))
       const depth=abs(a.z)+abs(b.z)+abs(f.z)
       back=max(back,o.z+depth);front=max(front,depth-o.z)
-      if(abs(this.x-cx)<width-(this.volley?18:11))continue
+      if(abs(this.x-cx)<width-(this.endless?18:11))continue
       for(let i=0;i<8;i++){
         const u=i&1?1:-1,v=i&2?1:-1,t=i&4?1:-1
         const x=this.x+o.x+u*a.x+v*b.x+t*f.x
         const y=this.y-o.z-u*a.z-v*b.z-t*f.z
-        if(this.volley){
+        if(this.endless){
           const side=x<cx?-1:1,alt=z+o.y+u*a.y+v*b.y+t*f.y
           if(side*(x-cliffX(y,alt,side))>0){this.done=side<0?'왼쪽 벽 충돌':'오른쪽 벽 충돌';return}
           continue

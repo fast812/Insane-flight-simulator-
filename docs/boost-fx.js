@@ -1,5 +1,5 @@
 import * as T from './three.module.min.js'
-import {boostDuration} from './flight.js?v=12'
+import {boostDuration} from './flight.js?v=13'
 
 // Use simulation time so pausing also freezes the camera and exhaust.
 export function intensity(remaining){

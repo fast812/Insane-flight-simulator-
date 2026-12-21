@@ -1,8 +1,8 @@
 import {canyon} from './canyon.js'
 import {FLEET,ROWS,BLOCKS} from './data.js'
-import {Flight,modes,clamp,rad,ceiling,grace,boostMax,boostDuration,focusDelay,focusDuration} from './flight.js?v=12'
-import {resize,draw} from './scene.js?v=12'
-import {intensity} from './boost-fx.js?v=12'
+import {Flight,modes,clamp,rad,ceiling,grace,boostMax,boostDuration,focusDelay,focusDuration} from './flight.js?v=13'
+import {resize,draw} from './scene.js?v=13'
+import {intensity} from './boost-fx.js?v=13'
 const $=id=>document.getElementById(id)
 const keys=new Set(),down=k=>Number(keys.has(k))
 const names=['경비행기','곡예기','레이싱 프로펠러기','소형 제트기','고출력 제트기']
@@ -225,19 +225,22 @@ function hud(){
     $('fill').style.transform='scaleX('+(active?p.boost/boostDuration:p.charge/boostMax)+')'
     $('status').textContent=active?'가속 중 '+(Math.ceil(p.boost*10)/10).toFixed(1)+' s':ready?'사용 가능':p.charge+'%'
   }
+  let bend=''
+  if(p.endless&&!p.done){
+    const lookAhead=clamp(p.v*2,110,265)
+    const offset=canyon(p.y+lookAhead)[0]-p.x-lookAhead*Math.tan(clamp(p.h*rad,-1.35,1.35))
+    bend=offset>11?'우회전 ▶':offset< -11?'◀ 좌회전':'직진'
+  }
   if(p.volley&&!p.done){
     const {wave,live,next,evaded,pattern}=p.volley
     const target=live.find(m=>m.y>p.y)
     const warning=target?pattern+' · '+(target.locked?'회피!':'추적 중')+' '+num(target.y-p.y)+' m':'다음 발사 '+Math.max(0,Math.ceil(next-p.t))+'초'
-    const lookAhead=clamp(p.v*2,110,265)
-    const offset=canyon(p.y+lookAhead)[0]-p.x-lookAhead*Math.tan(clamp(p.h*rad,-1.35,1.35))
-    const bend=offset>11?'우회전 ▶':offset< -11?'◀ 좌회전':'직진'
     $('goal').innerHTML='<span class="'+(target?'incoming':'teal')+'">'+warning+'</span><small>'+bend+'　WAVE '+wave+'　회피 '+evaded+'발　'+num(p.score)+' 점</small>'
   }else if(p.mode&&!p.done){
     const ob=p.obstacle(p.i),after=p.i+1<p.total?p.obstacle(p.i+1).label:'결승'
     const time=p.endless?((p.y+920)/1000).toFixed(2)+' km':(p.time-p.t).toFixed(1)+' s'
     const count=p.endless?p.i:p.i+'/'+p.total
-    $('goal').innerHTML=ob.label+'　'+Math.max(0,num(ob.y-p.y))+' m　·　'+time+'<small>'+count+'　'+num(p.score)+' 점　|　다음 '+after+'</small>'
+    $('goal').innerHTML=ob.label+'　'+Math.max(0,num(ob.y-p.y))+' m　·　'+time+'<small>'+(bend?bend+'　':'')+count+'　'+num(p.score)+' 점　|　다음 '+after+'</small>'
   }
   $('end').hidden=!p.done&&!paused
   if(!$('end').hidden){
