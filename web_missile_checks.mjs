@@ -1,3 +1,5 @@
+import {canyon,cliffX} from './docs/canyon.js'
+import {patterns as formations} from './docs/volley.js?v=12'
 import assert from 'node:assert/strict'
 import {Flight} from './docs/flight.js'
 
@@ -22,11 +24,18 @@ for(let kind=0;kind<5;kind++){
   assert.ok(initial>p.y)
   fly(p,.5);assert.ok(m.y<initial)
   p.x=17
-  fly(p,.8)
-  assert.ok(m.locked);assert.equal(m.x,17)
-  fly(p,1.4);assert.ok(p.done);assert.equal(p.score,0)
+  for(let j=0;j<96;j++){
+    p.x=canyon(p.y)[0]+17
+    p.step(dt,input)
+  }
+  assert.ok(m.locked);assert.ok(m.lane>0)
+  const lane=m.lane
+  fly(p,.12);assert.equal(m.lane,lane)
+  const hit=start(kind)
+  hit.volley.live=[{y:hit.y+1,lane:0,z:hit.z+1.4,speed:120,locked:true}]
+  fly(hit,dt);assert.ok(hit.done.includes('미사일'));assert.equal(hit.score,0)
 }
-for(let pat=0;pat<5;pat++)for(const [time,count] of [[2,3],[20,4],[40,5],[60,6],[100,6]]){
+for(let pat=0;pat<formations.length;pat++)for(const [time,count] of [[2,3],[20,4],[40,5],[60,6],[100,6]]){
   const p=start()
   p.volley.bag=[pat];p.t=time;fly(p,dt)
   const v=p.volley
@@ -37,10 +46,10 @@ for(let pat=0;pat<5;pat++)for(const [time,count] of [[2,3],[20,4],[40,5],[60,6],
   for(let n=0;n<240&&!shots.every(m=>m.locked);n++)p.step(dt,input)
   assert.ok(shots.every(m=>m.locked))
   assert.equal(p.done,'')
-  const lanes=shots.map(m=>[m.x,m.z])
+  const lanes=shots.map(m=>[m.lane,m.z])
   p.z+=40
   for(let n=0;n<240&&v.live.length;n++)p.step(dt,input)
-  assert.deepEqual(shots.map(m=>[m.x,m.z]),lanes)
+  assert.deepEqual(shots.map(m=>[m.lane,m.z]),lanes)
   assert.equal(p.done,'')
   assert.equal(v.evaded,count);assert.equal(p.score,count*1000);assert.equal(p.charge,10)
 }
@@ -49,19 +58,23 @@ sim.charge=100;sim.ignite()
 const patterns=new Set()
 for(let n=0;n<120*120;n++){
   const v=sim.volley
-  if(v.wave>0&&v.wave<=5)patterns.add(v.pattern)
+  if(v.wave>0&&v.wave<=formations.length)patterns.add(v.pattern)
   if(v.live.length&&v.live.every(m=>m.locked))sim.z=v.live[0].z>60?30:95
+  sim.x=canyon(sim.y)[0]
   sim.step(dt,input)
+  for(const m of v.live){
+    assert.ok(m.x>cliffX(m.y,m.z,-1)&&m.x<cliffX(m.y,m.z,1))
+  }
   assert.equal(sim.done,'')
 }
-assert.equal(patterns.size,5)
+assert.equal(patterns.size,formations.length)
 assert.ok(sim.volley.evaded>160)
 assert.equal(sim.rows.size,0)
 assert.equal(sim.charge,100)
 sim.simulationDelta(10);sim.focusNow()
 assert.equal(sim.focus,2)
 assert.ok(Math.abs(sim.simulationDelta(.1)-.035)<1e-8)
-console.log('Five attack patterns and two-minute flight passed',sim.volley.wave,sim.volley.evaded)
+console.log('Eight attack patterns and two-minute flight passed',sim.volley.wave,sim.volley.evaded)
 
 // Exercise normal flight controls, including at the fastest late-game pace.
 for(const time of [2,90])for(let kind=0;kind<5;kind++){
@@ -74,3 +87,43 @@ for(const time of [2,90])for(let kind=0;kind<5;kind++){
   assert.equal(p.done,'');assert.ok(p.volley.evaded>=3)
 }
 console.log('Normal flight pitch-input dodges passed')
+
+// Isolate terrain from volleys: altitude alone cannot avoid the first turn.
+for(const z of [20,58,130]){
+  const p=start()
+  p.volley.next=Infinity;p.z=z
+  fly(p,10)
+  assert.ok(p.done.includes('벽 충돌'))
+}
+const limit=x=>Math.max(-1,Math.min(x,1))
+for(let k=0;k<5;k++){
+  const p=new Flight(4,k)
+  p.volley.next=Infinity;p.weather=0
+  let left=false,right=false
+  for(let i=0;i<120*100;i++){
+    const a=Math.max(95,p.v*2.3)
+    const turn=Math.atan2(canyon(p.y+a)[0]-p.x,a)*180/Math.PI-p.h
+    const roll=limit((limit(turn*2.5/49)*49-p.bank)*.035)
+    p.step(dt,[roll,limit((58-p.z)*.027-p.vs*.065),limit(turn*.08),limit(.41+(46-p.v)*.09),false,0])
+    assert.equal(p.done,'')
+    left||=p.x< -90;right||=p.x>90
+  }
+  assert.ok(left&&right)
+}
+console.log('Canyon turns and wall checks passed')
+
+import {canyonMesh} from './docs/canyon-mesh.js'
+for(let base=-1360;base<7000;base+=340){
+  const g=canyonMesh(base).geometry
+  const p=g.attributes.position
+  for(let i=0;i<p.count;i+=3){
+    const avg=f=>(p[f](i)+p[f](i+1)+p[f](i+2))/3
+    const x=avg('getX'),z=avg('getY'),y=-avg('getZ')
+    if(z>9&&z<157){
+      const diff=Math.min(...[-1,1].map(k=>Math.abs(cliffX(y,z,k)-x)))
+      assert.ok(diff<.001,JSON.stringify({diff,x,z,y}))
+    }
+  }
+  g.dispose()
+}
+console.log('Mesh and wall collision surfaces match')

@@ -1,9 +1,10 @@
+import {canyon} from './canyon.js'
 import {clearance} from './hull.js'
 
 const {min,max,abs,sin,cos,PI}=Math
 const bound=(v,lo,hi)=>max(lo,min(hi,v))
 export const maxShots=6
-const patterns=['좌우 협공','상하 압박','대각 교차','나선','시간차']
+export const patterns=['좌우 협공','상하 압박','대각 교차','나선','시간차','교차 가위','S자 압박','이중 파동']
 const lanes=[0,1,-1,2,-2,3]
 
 // The first ring covers the plane; the rest cover different escape routes.
@@ -12,10 +13,13 @@ function formation(type,i,count,side){
   const a=2*PI*i/count
   switch(type){
     case 0:return [lane*12,0]
-    case 1:return [0,lane*5.5]
+    case 1:return [i>2?side*9:0,lanes[i]*3.8]
     case 2:return [lanes[i]*10,lane*5]
     case 3:return i?[16*cos(a),side*9*sin(a)]:[0,0]
-    default:return [i%2?side*9:0,i%3===0?0:i%3===1?5:-5]
+    case 4:return [i%2?side*9:0,i%3===0?0:i%3===1?5:-5]
+    case 5:return [lanes[i]*7,side*[0,4,-4,-5,5,0][i]]
+    case 6:return [side*[0,6,-6,12,-12,0][i],[0,-4,4,6,-6,3][i]]
+    default:return [side*[0,-9,9,0,0,0][i],[0,0,0,5,-5,0][i]]
   }
 }
 
@@ -35,22 +39,30 @@ export class Volley{
     this.wave++;this.next=p.t+3.6-1.2*level
     this.gap=Infinity;this.stunt=false;this.count=count
     const speed=115+75*level
+    const [center,width]=canyon(p.y)
+    const origin=bound((p.x-center)/(width-4),-1,1)
     for(let i=0;i<count;i++){
-      const delay=type===4?i*.135:(i%3)*.065
+      const delay=type===4?i*.16:type===7?(i<Math.ceil(count/2)?0:.72):
+        type===5?Math.floor(i/2)*.22:type===6?i*.115:(i%3)*.065
       const duration=2.25-.65*level+delay
       const [dx,dz]=formation(type,i,count,side)
       const angle=2*PI*i/count+side*.48
-      const x=bound(p.x+46*cos(angle),-76,76)
+      const y=p.y+(speed+forward)*duration
+      const [cx,w]=canyon(y)
+      const lane=bound(origin*.28+.68*cos(angle),-.96,.96)
       const z=bound(p.z+1.4+31*sin(angle),11,149)
-      this.live.push({x,z,y:p.y+(speed+forward)*duration,speed,dx,dz,
-        startX:x,startZ:z,angle,spin:type===3?side*PI*1.4:side*.65,
+      this.live.push({x:cx+lane*(w-4),lane,z,y,speed,dx,dz,type,side,
+        startX:lane,startZ:z,angle,spin:type===3?side*PI*1.4:side*.65,
         locked:false,curve:duration-(1.20-.22*level),age:0})
     }
+    this.live.sort((a,b)=>a.y-b.y)
   }
   step(p,dt,travel,drift){
     const forward=max(0,travel/dt)
     if(!this.live.length&&p.t+1e-9>=this.next)this.launch(p,forward)
     if(!this.live.length)return
+    const [center,width]=canyon(p.y)
+    const crossSpeed=(drift-center+canyon(p.y-travel)[0])/dt
     for(const m of this.live){
       m.y-=dt*m.speed
       const ahead=m.y-p.y
@@ -62,12 +74,16 @@ export class Volley{
         const blend=t*t*(3-2*t)
         const arc=sin(PI*t)*(abs(m.spin)>1?25:12)
         const angle=m.angle+m.spin*t
-        const tx=p.x+bound(drift/dt*.45,-7,7)+m.dx
+        const tx=p.x-center+bound(crossSpeed*.45,-7,7)+m.dx
+        const sway=m.type===6?22*sin(3*PI*t)*m.side:m.type===5?-sin(PI*t)*m.dx*1.85:0
         const tz=p.z+1.4+bound(p.vs*.45,-5,5)+m.dz
-        m.x=bound(m.startX*(1-blend)+tx*blend+arc*cos(angle),-78,78)
+        m.lane=bound(m.startX*(1-blend)+(tx*blend+arc*cos(angle)+sway)/(width-4),-1,1)
         m.z=bound(m.startZ*(1-blend)+tz*blend+arc*sin(angle),10,150)
         m.locked=t===1||ahead<=(m.speed+forward)*.9
       }
+      // A locked lane follows the river, independently of later player input.
+      const [cx,w]=canyon(m.y)
+      m.x=cx+m.lane*(w-4)
       if(abs(ahead)>12)continue
       const gap=clearance(p.body.parts,p.x-m.x,p.z+1.4-m.z,ahead,.46,.46,1.85,0)
       if(gap<=0){p.done='미사일 피격';return}

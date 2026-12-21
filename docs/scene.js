@@ -1,7 +1,9 @@
-import {maxShots} from './volley.js?v=11'
+import {canyonMesh} from './canyon-mesh.js'
+import {canyon} from './canyon.js'
+import {maxShots} from './volley.js?v=12'
 import * as T from './three.module.min.js'
-import {exhaust,updateEffects} from './boost-fx.js?v=11'
-import {river,rad,clamp,ceiling} from './flight.js?v=11'
+import {exhaust,updateEffects} from './boost-fx.js?v=12'
+import {river,rad,clamp,ceiling} from './flight.js?v=12'
 import {FLEET} from './data.js'
 const {sin,cos,PI}=Math
 const scene=new T.Scene(),cam=new T.PerspectiveCamera(56,1,.08,14000)
@@ -144,10 +146,18 @@ function plane(n){
 for(let k of [-1,1])box(interior,k*.57,.03,-.78,.047,1.16,.06,0x172939).rotation.z=k*.18
 box(interior,0,-.34,-.88,1.6,.35,.25,0x172432)
 let active=null,obstacles=new Map(),sections=new Map()
-function clear(node){node.traverse(child=>{if(child.isInstancedMesh)child.dispose()});node.removeFromParent()}
+function clear(node){node.traverse(child=>{if(child.isInstancedMesh)child.dispose();if(child.userData.section)child.geometry.dispose()});node.removeFromParent()}
 function walls(mode,j){
   const g=group(track),base=j*340
   box(g,0,mode===1?-.5:7.5,-base-170,500,1,340,mode===1?0x495868:0x168598)
+  if(mode===4){
+    for(let n=0;n<36;n++){
+      const y=base+random()*340,[x,w]=canyon(y)
+      const ripple=box(g,x+(random()*2-1)*w,8.04,-y,.3+random(),.05,2+random()*8,0x60afbb)
+      ripple.rotation.y=-Math.atan2(canyon(y+10)[0]-x,10)
+    }
+    batch(g);g.add(canyonMesh(base));sections.set(j,g);return
+  }
   for(let n=0;n<20;n++){
     const y=base+n*17, [x,w]=mode===2?river(y):[0,mode===1?68:80]
     const [x2,w2]=mode===2?river(y+17):[x,w]
@@ -267,6 +277,7 @@ function displayVolley(p){
     marker.visible=!!m&&m.y>p.y+3
     if(!m)continue
     body.position.set(m.x,m.z,-m.y)
+    body.rotation.y=-Math.atan2(canyon(m.y+5)[0]-canyon(m.y-5)[0],10)
     const slot=incoming[i],points=trail.geometry.attributes.position
     if(slot.shot!==m){
       for(let j=0;j<points.count;j++)points.setXYZ(j,m.x,m.z,-m.y)

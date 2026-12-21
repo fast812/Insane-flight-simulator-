@@ -1,4 +1,5 @@
-import {Volley} from './volley.js?v=11'
+import {canyon,cliffX} from './canyon.js'
+import {Volley} from './volley.js?v=12'
 import {BLOCKS,MOTION,ROWS,FLEET} from './data.js'
 import {Quaternion,Euler,Vector3} from './three.module.min.js'
 import {hull,clearance} from './hull.js'
@@ -139,6 +140,8 @@ export class Flight{
       if(!air){ax-=.32+6*brake;if(this.pitch<2)az=min(0,az)}
       this.vs+=az*dt;this.v=clamp(v+dt*(ax+extra),0,top)
       this.h+=dt*(this.rudder*(air?8:22)*clamp(v/7)+lift*sin(this.bank*rad)/max(19,v)/rad)
+      // Give faster aircraft enough bank authority for the same bends.
+      if(this.volley&&air)this.h+=dt*max(0,v-48)*.20*sin(this.bank*rad)
       this.x+=(v*sin(this.h*rad)+this.wind*clamp(this.z/8))*dt;this.y+=v*cos(this.h*rad)*dt
     }
     if(this.endless){
@@ -157,17 +160,22 @@ export class Flight{
   check(old,dt){
     const z=this.z+1.4
     this.body.pose(this.pitch*rad,this.h*rad,this.bank*rad)
-    const [cx,width]=this.mode===2?river(this.y):[0,this.mode===1?68:80]
+    const [cx,width]=this.volley?canyon(this.y):this.mode===2?river(this.y):[0,this.mode===1?68:80]
     let bottom=Infinity,back=0,front=0
     for(const {world:[o,a,b,f]} of this.body.parts){
       bottom=min(bottom,z+o.y-abs(a.y)-abs(b.y)-abs(f.y))
       const depth=abs(a.z)+abs(b.z)+abs(f.z)
       back=max(back,o.z+depth);front=max(front,depth-o.z)
-      if(abs(this.x-cx)<width-11)continue
+      if(abs(this.x-cx)<width-(this.volley?18:11))continue
       for(let i=0;i<8;i++){
         const u=i&1?1:-1,v=i&2?1:-1,t=i&4?1:-1
         const x=this.x+o.x+u*a.x+v*b.x+t*f.x
         const y=this.y-o.z-u*a.z-v*b.z-t*f.z
+        if(this.volley){
+          const side=x<cx?-1:1,alt=z+o.y+u*a.y+v*b.y+t*f.y
+          if(side*(x-cliffX(y,alt,side))>0){this.done=side<0?'왼쪽 벽 충돌':'오른쪽 벽 충돌';return}
+          continue
+        }
         const [center,limit]=this.mode===2?river(y):[cx,width]
         if(abs(x-center)>limit){this.done=x<center?'왼쪽 벽 충돌':'오른쪽 벽 충돌';return}
       }
