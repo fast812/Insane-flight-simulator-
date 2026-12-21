@@ -10,11 +10,13 @@ export function river(y){
 }
 export const modes=['자유비행','EXPERT','CRAZY','ENDLESS']
 export const ceiling=150, grace=2
+export const focusDelay=10, focusDuration=1.5, focusRate=.35
 export const boostMax=100, boostDuration=3
 export class Flight{
   constructor(mode=0,kind=0){
     this.mode=mode;this.kind=kind;this.stats=FLEET[kind]
     this.body=hull(kind,this.stats[4])
+    this.focusCharge=0;this.focus=0
     this.charge=0;this.boost=0;this.stunt=false;this.inverted=false
     this.x=0;this.y=-920;this.z=mode===2?48:mode?58:0
     this.air=!!mode;this.v=mode?45:0;this.vs=this.h=this.pitch=this.bank=this.t=0
@@ -62,6 +64,21 @@ export class Flight{
     else if(k===5)boxes.push([x,y,94-24*clamp(1.5-abs((this.t*.4+phase)%3-1.5)),w,6,17,0])
     else boxes.push([x,y,9+z,w,d,22,0],[x,y,133+z,w,d,52,0])
     return {y,label:['터널','낙석','회전 날개','리프트','이동문','붕괴 다리'][k],boxes,x}
+  }
+  focusNow(){
+    if(this.mode!==3||this.done||this.focus>0||this.focusCharge<focusDelay)return
+    this.focusCharge=0;this.focus=focusDuration
+  }
+  // Only called during live gameplay. Split the last slow frame at expiry.
+  simulationDelta(seconds){
+    if(this.done)return 0
+    if(this.mode!==3)return min(.1,seconds)
+    const slow=min(seconds,this.focus),normal=seconds-slow
+    this.focus-=slow
+    if(this.focus<1e-9)this.focus=0
+    this.focusCharge=min(focusDelay,this.focusCharge+normal)
+    if(focusDelay-this.focusCharge<1e-9)this.focusCharge=focusDelay
+    return min(.1,seconds)*(seconds>0?(slow*focusRate+normal)/seconds:1)
   }
   ignite(){
     if(this.mode!==3||this.done||this.boost>0||this.charge<boostMax)return

@@ -1,7 +1,7 @@
 import {FLEET,ROWS,BLOCKS} from './data.js'
-import {Flight,modes,clamp,rad,ceiling,grace,boostMax,boostDuration} from './flight.js?v=6'
-import {resize,draw} from './scene.js?v=6'
-import {intensity} from './boost-fx.js?v=6'
+import {Flight,modes,clamp,rad,ceiling,grace,boostMax,boostDuration,focusDelay,focusDuration} from './flight.js?v=7'
+import {resize,draw} from './scene.js?v=7'
+import {intensity} from './boost-fx.js?v=7'
 const $=id=>document.getElementById(id)
 const keys=new Set(),down=k=>Number(keys.has(k))
 const names=['경비행기','곡예기','레이싱 프로펠러기','소형 제트기','고출력 제트기']
@@ -50,7 +50,7 @@ function mix(quiet){
   sources.forEach(({src,gain},i)=>{
     gain.gain.setTargetAtTime(volume*levels[i],audio.currentTime,.04)
     const rate=i===2?.7+.46*flow:p.rpm/1800
-    src.playbackRate.setTargetAtTime(rate*(1+.24*kick),audio.currentTime,.05)
+    src.playbackRate.setTargetAtTime(rate*(1+.24*kick)*(p.focus>0?.68:1),audio.currentTime,.05)
   })
 }
 function reset(mode=0,kind=p?.kind||0){
@@ -71,6 +71,7 @@ function action(k){
   if(/^Digit[1-5]$/.test(k)){reset(p.mode,+k.slice(-1)-1);return}
   switch(k){
     case 'KeyR':reset(p.mode);break
+    case 'KeyQ':if(!paused&&!dialog())p.focusNow();break
     case 'KeyZ':if(!paused&&!dialog())p.ignite();break
     case 'KeyP':paused=!paused;keys.clear();break
     case 'KeyM':muted=!muted;break
@@ -89,6 +90,7 @@ function action(k){
 }
 for(const [id,key] of Object.entries({sound:'KeyM',restart:'KeyR',camera:'KeyC',quality:'KeyL'}))$(id).onclick=()=>action(key)
 $('help').onclick=()=>show('guide')
+$('focus').onclick=()=>action('KeyQ')
 $('boost').onclick=()=>action('KeyZ')
 $('choose').onclick=()=>{
   $('choices').replaceChildren()
@@ -160,10 +162,13 @@ function poll(){
   const btn=i=>!!stick?.buttons[i]?.pressed
   const restart=btn(8)&&!previous[8]
   const ignite=btn(9)&&!previous[9]
+  const focusPressed=btn(10)&&!previous[10]
+  previous[10]=btn(10)
   previous[9]=btn(9)
   previous[8]=btn(8)
   if(restart&&!keyboard&&!dialog())action('KeyR')
   else if(ignite&&!keyboard&&!dialog())action('KeyZ')
+  if(focusPressed&&!keyboard&&!dialog())action('KeyQ')
   if(!stick||!layout||keyboard||dialog())return [0,0,0,false,0]
   const a=layout.map(([i,lo,hi])=>(stick.axes[i]-lo)/(hi-lo))
   const dead=v=>clamp(Math.sign(v)*Math.max(0,Math.abs(v)-.11)/.89,-1,1)
@@ -195,7 +200,14 @@ function hud(){
   $('goal').innerHTML=''
   const gauge=$('boost')
   gauge.hidden=p.mode!==3||!!p.done
+  const focus=$('focus'),slowing=p.focus>0,charged=p.focusCharge>=focusDelay
+  focus.hidden=gauge.hidden
+  document.body.classList.toggle('slowing',slowing&&!focus.hidden&&!paused)
   if(!gauge.hidden){
+    focus.disabled=paused||!charged
+    focus.classList.toggle('active',slowing)
+    $('focusFill').style.transform='scaleX('+(slowing?p.focus/focusDuration:p.focusCharge/focusDelay)+')'
+    $('focusStatus').textContent=slowing?(Math.ceil(p.focus*10)/10).toFixed(1)+' s':charged?'사용 가능':Math.floor(p.focusCharge*100/focusDelay)+'%'
     const active=p.boost>0,ready=p.charge>=boostMax
     gauge.disabled=paused||!ready
     gauge.classList.toggle('active',active)
@@ -216,12 +228,12 @@ function hud(){
   }
 }
 function frame(now){
-  const dt=Math.min(.1,(now-last)/1000);last=now
+  const real=Math.max(0,(now-last)/1000),dt=Math.min(.1,real);last=now
   frames++;elapsed+=dt
   if(elapsed>=.6){fps=Math.round(frames/elapsed);frames=elapsed=0}
   const pad=poll(),stop=paused||!!p.done||!!dialog()
   if(!stop){
-    acc+=dt
+    acc+=p.simulationDelta(real)
     while(acc>=1/120){
       const power=down('KeyW')-down('KeyS')
       if(power)synced=false

@@ -37,19 +37,27 @@ h2{margin:0 0 18px}p{line-height:1.8;color:#d2e1ec}
 @media(max-width:840px){#brand,#readout{display:none}header{justify-content:center;flex-wrap:wrap}.row,nav{padding:2px}button{padding:7px}#goal{top:64px;font-size:13px;padding:5px 10px}footer div,footer.cabin div{padding:0 8px;min-width:0;height:auto;border:0;margin:0}footer b{font-size:17px}small{font-size:9px}footer{padding:7px;bottom:5px}#tip{bottom:70px;font-size:11px;max-width:95%;white-space:normal}}
 @media(max-width:600px){#goal{top:102px}footer div:nth-child(n+5){display:none}#tip{bottom:165px}}
 @media(pointer:coarse){#touch{display:flex;position:fixed;left:2%;right:2%;bottom:65px;justify-content:space-between;pointer-events:none}#touch div{text-align:center;pointer-events:auto}#tip{pointer-events:none}}
-#boost{position:fixed;top:100px;right:2%;width:202px;text-align:left;font:700 13px Arial,sans-serif;color:#75f8d1}
-#boost:disabled{cursor:default}#boost:enabled{border-color:currentColor;box-shadow:0 0 16px #75f8d155}
-#boost.active{color:#ffbf59;border-color:currentColor}
-#status{float:right;color:white}#boost small{text-align:center;letter-spacing:0}
-#boost i{display:block;background:#ffffff24;height:7px;border-radius:5px;overflow:hidden;margin:8px 0}
-#fill{display:block;background:currentColor;height:100%;transform-origin:left}
-@media(max-width:1080px){#boost{top:75px;width:175px}}
-@media(max-width:700px){#boost{top:140px;width:132px;font-size:10px;padding:6px}#boost i{margin:4px 0}}
-@media(max-width:600px){#boost{top:170px}}
+:is(#boost,#focus){position:fixed;top:100px;right:2%;width:202px;text-align:left;font:700 13px Arial,sans-serif;color:#75f8d1}
+:is(#boost,#focus):disabled{cursor:default}:is(#boost,#focus):enabled{border-color:currentColor;box-shadow:0 0 16px #75f8d155}
+:is(#boost,#focus).active{color:#ffbf59;border-color:currentColor}
+#status,#focusStatus{float:right;color:white}:is(#boost,#focus) small{text-align:center;letter-spacing:0}
+:is(#boost,#focus) i{display:block;background:#ffffff24;height:7px;border-radius:5px;overflow:hidden;margin:8px 0}
+#fill,#focusFill{display:block;background:currentColor;height:100%;transform-origin:left}
+@media(max-width:1080px){:is(#boost,#focus){top:75px;width:175px}}
+@media(max-width:700px){:is(#boost,#focus){top:140px;width:132px;font-size:10px;padding:6px}:is(#boost,#focus) i{margin:4px 0}}
+@media(max-width:600px){:is(#boost,#focus){top:170px}}
+#focus{margin-top:86px;color:#85dfff}
+#focus.active{color:white;background:#114d78;border-color:#70eaff}
+#focus:enabled{box-shadow:0 0 16px #45cdff66}
+body.slowing canvas{filter:saturate(.7)}
+#focusEdge{position:fixed;inset:0;pointer-events:none;opacity:0;box-shadow:inset 0 0 8vw #39cfff99;transition:opacity .12s}
+body.slowing #focusEdge{opacity:1}
+@media(max-width:700px){#focus{margin-top:60px}}
+@media(max-height:500px) and (max-width:900px){#focus{margin-top:0;right:auto;left:2%}#readout{display:none}}
 </style>
 </head>
 <body>
-<canvas></canvas><div id="shade"></div>
+<canvas></canvas><div id="focusEdge"></div><div id="shade"></div>
 <header>
 <div id="brand" class="glass"><i>✈</i> SKYBOUND</div>
 <nav class="glass" id="modes"><button data-mode="0">자유비행</button><button data-mode="1">EXPERT</button><button data-mode="2">CRAZY</button><button data-mode="3">ENDLESS</button></nav>
@@ -57,6 +65,7 @@ h2{margin:0 0 18px}p{line-height:1.8;color:#d2e1ec}
 </header>
 <div class="glass" id="readout"></div><div class="glass" id="goal"></div><div id="bonus"></div><div class="glass" id="tip"></div>
 <button id="boost" class="glass" hidden disabled><span id="status"></span>BOOST<i><b id="fill"></b></i><small>Z · HOTAS 10 · 터치</small></button>
+<button id="focus" class="glass" hidden disabled><span id="focusStatus"></span>FOCUS<i><b id="focusFill"></b></i><small>Q · HOTAS 11 · 터치</small></button>
 <footer class="glass"></footer>
 <section id="touch"><div><button data-key="KeyW">출력 ＋</button><br><button data-key="KeyS">출력 −</button></div><div><button data-key="ArrowUp">↑</button><br><button data-key="ArrowLeft">←</button> <button data-key="ArrowDown">↓</button> <button data-key="ArrowRight">→</button></div></section>
 <div id="end" class="glass" hidden><h2></h2><p></p><button class="primary" id="resume">계속</button></div>
@@ -66,10 +75,11 @@ h2{margin:0 0 18px}p{line-height:1.8;color:#d2e1ec}
 <p>↑ ↓ 기수 내림·올림　← → 롤　A D 러더　W S 출력<br>Space 브레이크　H 랜딩기어　F V 플랩　PgUp PgDn 트림　T 트림 초기화　B 바람<br>C 시점　마우스 오른쪽 드래그로 조종석 시선 이동<br>N 곡예 연습　J 곡예 전환 (착륙 전 수평에서 해제)<br>1–5 기체　P 일시정지　R 재시작　M 소리　L 저사양<br>G EXPERT　X CRAZY　E ENDLESS　같은 모드 키로 자유비행 복귀</p>
 <p>왼쪽·오른쪽 표시는 피할 방향입니다. 장애물 가까이 통과하면 추가 점수를 받습니다. 코스 고도 제한은 150 m(약 492 ft)입니다. 초과 후 2초 안에 내려오세요. HOTAS 9번 버튼으로 재시작합니다.</p>
 <p>ENDLESS 게이트 통과 시 일반 +10%, 니어미스(5 m 미만) 또는 곡예(J로 곡예 전환 후 좌우 80° 이상 기울이기) +30%. 중복 충전은 없으며 100%에서 사용합니다. Z 또는 HOTAS 10번을 누르거나 BOOST를 터치하면 3초간 가속합니다. 가속이 끝나면 다시 충전됩니다.</p>
+<p>ENDLESS에서 10초간 생존하면 FOCUS가 충전됩니다. Q 또는 HOTAS 11번을 누르거나 FOCUS를 터치하면 1.5초간 비행과 장애물이 35% 속도로 느려집니다. 종료 후 다시 10초간 충전합니다.</p>
 <p id="device">PC 모드로 HOTAS를 연결하고 버튼을 누르세요.</p>
 <button id="calibrate">HOTAS 축 설정</button><button id="keyboard">키보드 전용</button><button id="quality">저사양 전환</button><button class="primary close">닫기</button></dialog>
 <dialog id="setup"><h2>HOTAS 설정</h2><p id="prompt"></p><p id="axes"></p><button class="primary" id="record">기록</button><button class="close">취소</button></dialog>
 <div id="loading" style="position:fixed;top:42%;width:100%;text-align:center">비행장 준비 중…</div>
 <script>window.addEventListener('error',e=>{document.getElementById('loading').textContent='게임 시작 오류 · '+(e.message||'새로고침 후 다시 시도하세요')})</script>
-<script type="module" src="./app.js?v=6"></script>
+<script type="module" src="./app.js?v=7"></script>
 </body></html>
