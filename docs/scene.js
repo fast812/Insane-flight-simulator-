@@ -1,10 +1,10 @@
 import {canyonMesh} from './canyon-mesh.js'
 import {canyon} from './canyon.js'
-import {maxShots} from './volley.js?v=14'
+import {maxShots} from './volley.js?v=15'
 import * as T from './three.module.min.js'
-import {exhaust,updateEffects} from './boost-fx.js?v=14'
-import {river,rad,clamp,ceiling} from './flight.js?v=14'
-import {FLEET} from './data.js'
+import {exhaust,updateEffects} from './boost-fx.js?v=15'
+import {river,rad,clamp,ceiling} from './flight.js?v=15'
+import {aircraft} from './aircraft.js'
 const {sin,cos,PI}=Math
 const scene=new T.Scene(),cam=new T.PerspectiveCamera(56,1,.08,14000)
 export const renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance',canvas:document.querySelector('canvas')})
@@ -14,7 +14,7 @@ scene.add(new T.HemisphereLight(0xfffaff,0xc4cedd,1.85))
 const sun=new T.DirectionalLight(0xffecd2,2.1);sun.position.set(-8,12,-5);scene.add(sun)
 let seed=8
 const random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)
-const cube=new T.BoxGeometry(),cone=new T.ConeGeometry(1,1,7),ball=new T.DodecahedronGeometry(1,0),wheel=new T.CylinderGeometry(1,1,1,16)
+const cube=new T.BoxGeometry(),cone=new T.ConeGeometry(1,1,7),ball=new T.DodecahedronGeometry(1,0)
 const mats=new Map()
 function mat(color){
   if(!mats.has(color))mats.set(color,new T.MeshStandardMaterial({color,flatShading:true,roughness:.85}))
@@ -95,53 +95,22 @@ box(coast,-94,46,580,21,8,21,0x204258)
 box(coast,-94,51,580,25,2,25,0xfff9df)
 box(coast,-94,59,580,.6,16,.6,0xfefefe)
 batch(coast)
-const shadow=group()
-box(shadow,0,0,0,11,.01,1.7,0x222b39)
-box(shadow,0,0,.6,1.4,.01,7,0x222b39)
-box(shadow,0,0,4,4,.01,.8,0x222b39)
-const flames=exhaust()
-let prop,legs,flaps,kind=-1
+const shadow=group(),silhouette=group(shadow)
+shadow.scale.y=.0006
+const shadeMaterial=new T.MeshBasicMaterial({color:0x233345,side:T.DoubleSide})
+const flames=exhaust(),fleet=new Map()
+let model,kind=-1
 function plane(n){
-  kind=n;hero.clear()
+  kind=n;hero.clear();silhouette.clear()
+  if(!fleet.has(n))fleet.set(n,aircraft(n))
+  model=fleet.get(n)
+  hero.add(model.root)
   if(n>2)hero.add(flames)
-  const jet=n>2,paint=[0xf24d24,0xffaf14,0x00c2bd,0x3975ec,0xff6737][n],white=n===4?0x58667c:0xfff9ed,glass=0x173852
-  hero.scale.x=FLEET[n][4]
-  box(hero,0,0,.52,.93,.91,4.1,white,ball)
-  box(hero,0,.28,2.55,.46,.42,2.23,white,ball)
-  box(hero,0,.58,-.1,.78,.65,1.3,glass,ball)
-  box(hero,0,-.06,-1.86,.72,.63,.77,paint,ball)
-  if(!jet)box(hero,0,.85,0,11.6,.17,1.55,white)
-  else box(hero,0,0,-2.2,.67,.57,2.5,white,ball)
-  if(n===1)box(hero,0,-.36,0,10.3,.14,1.24,paint)
-  box(hero,0,.46,3.88,4,.12,1,white)
-  legs=group(hero);flaps=[];prop=group(hero);prop.position.z=-2.63
-  for(let k of [-1,1]){
-    box(hero,k*.55,.06,.5,.12,.23,4.5,paint)
-    if(!jet){
-      box(hero,k*5.5,.85,0,.63,.19,1.57,paint)
-      box(hero,k*4.98,.85,0,.15,.19,1.57,paint)
-      let strut=box(hero,k*2,.24,0,3.65,.059,.078,0x8795a3);strut.rotation.z=k*.34
-      box(prop,0,k*.55,0,.12,1.12,.065,0x202937)
-      box(prop,0,k*1.03,0,.13,.13,.07,0xffaf27)
-      box(hero,k*.64,1,-.2,.055,.4,1.48,white)
-    }else{
-      box(hero,k*2.9,0,1.35,6.35,.2,n===4?2.2:1.48,white).rotation.y=-k*.42
-      box(hero,k*5.55,.09,2.5,.32,.26,1.52,paint)
-      box(hero,k*.6,0,2,.74,.69,3.45,0x2f3948)
-      box(hero,k*.6,0,3.74,.51,.45,.04,0xff8831)
-    }
-    flaps.push(box(hero,k*2.02,jet?0:.84,jet?2.48:.92,2.51,.09,.34,0xb5c6d0))
-    box(hero,k*1.85,.46,3.88,.36,.15,1,paint)
-    box(hero,k*5.79,jet?.15:.89,jet?2.4:.23,.15,.14,.22,k===1?0x14f779:0xf73737)
-    box(legs,k,-.78,.42,.11,1.08,.11,0xa7b6ba)
-  }
-  for(let k of n===4?[-1,1]:[0]){
-    const fin=box(hero,k*.71,1.05,3.93,.15,1.66,1.08,paint)
-    fin.rotation.x=.35;fin.rotation.z=-k*.3
-    box(hero,k*.8,1.72,4.15,.18,.16,1.09,white).rotation.x=.35
-  }
-  box(legs,0,-.79,-1.72,.1,.95,.1,0xaabccc)
-  for(let k of [-1,0,1])box(legs,k,-1.14,k?.42:-1.72,.26,.23,.26,0x1b2332,wheel).rotation.z=PI/2
+  const outline=model.root.getObjectByName('airframe')
+  const shape=new T.Mesh(outline.geometry,shadeMaterial)
+  shape.scale.copy(model.root.scale)
+  silhouette.add(shape)
+  flames.scale.x=model.root.scale.x
 }
 for(let k of [-1,1])box(interior,k*.57,.03,-.78,.047,1.16,.06,0x172939).rotation.z=k*.18
 box(interior,0,-.34,-.88,1.6,.35,.25,0x172432)
@@ -227,10 +196,9 @@ export function draw(p,view,look){
   hero.visible=view!==1;interior.visible=view===1
   hero.position.set(p.x,p.z+1.4,-p.y)
   hero.rotation.set(p.pitch*rad,-p.h*rad,-p.bank*rad,'YXZ')
-  prop.rotation.z=p.t*p.rpm*PI/30
-  legs.scale.y=Math.max(.01,p.gear)
-  for(let part of flaps)part.rotation.x=p.flap*rad
-  shadow.visible=p.z<32;shadow.position.set(p.x,p.mode>1?8.16:.105,-p.y);shadow.rotation.y=-p.h*rad
+  model.update(p)
+  shadow.visible=p.z<32;shadow.position.set(p.x,p.mode>1?8.16:.105,-p.y)
+  silhouette.quaternion.copy(hero.quaternion)
   cam.up.set(0,1,0)
   if(view===1){
     cam.position.copy(hero.position);cam.position.y+=.82
@@ -238,9 +206,13 @@ export function draw(p,view,look){
     interior.visible=Math.abs(look[0])<.45
   }else{
     const dir=new T.Vector3(0,0,-1).applyQuaternion(hero.quaternion)
-    let distance=Math.max(15,11/cam.aspect)
-    if(view===2)cam.position.set(12,4,-10).applyAxisAngle(cam.up,-p.h*rad).add(hero.position)
-    else cam.position.copy(hero.position).addScaledVector(dir,-distance).add(new T.Vector3(0,4.2,0))
+    let distance=Math.max(14.3,11/cam.aspect)
+    if(view===2){
+      const az=.86+p.h*rad+look[0],el=clamp(.31+look[1],-.45,1.12)
+      const radius=Math.max(12.6,10/cam.aspect)
+      cam.position.set(sin(az)*cos(el),sin(el),-cos(az)*cos(el)).multiplyScalar(radius).add(hero.position)
+    }
+    else cam.position.copy(hero.position).addScaledVector(dir,-distance).add(new T.Vector3(0,5.25,0))
     cam.position.y=Math.max(cam.position.y,p.mode>1?9:1)
     cam.lookAt(hero.position.clone().addScaledVector(dir,view===2?0:7))
     if(!view&&!p.acro)cam.rotateZ(-p.bank*rad*.1)

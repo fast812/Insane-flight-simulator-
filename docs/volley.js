@@ -1,5 +1,5 @@
 import {canyon} from './canyon.js'
-import {clearance} from './hull.js'
+import {clearance} from './hull.js?v=15'
 
 const {min,max,abs,sin,cos,PI}=Math
 const bound=(v,lo,hi)=>max(lo,min(hi,v))

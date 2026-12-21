@@ -1,3 +1,4 @@
+import {wingStation} from './wing.js'
 import {Vector3,Euler,Quaternion} from './three.module.min.js'
 
 // Same local coordinates as the aircraft mesh: +Y up, +Z aft.
@@ -10,20 +11,27 @@ export function hull(kind,scale){
       new Vector3(0,h,0),new Vector3(d*s*scale,0,d*c)]
     parts.push({local,world:local.map(v=>v.clone())})
   }
-  add(0,0,.4,.72,.72,3.35)
-  add(0,.82,-.1,.42,.32,.88)
-  add(0,.27,3.36,.38,.31,1.24)
-  add(0,.46,3.88,1.91,.06,.45)
-  for(const side of kind===4?[-1,1]:[0])add(side*.8,1.17,4,.09,.69,.45)
+  add(0,0,.4,.67,.61,kind>2?3.25:2.9)
+  add(0,.8,kind>2?-1.5:0,.44,.3,kind>2?1.04:.91)
+  add(0,.27,3.36,.28,.26,.99)
+  for(const side of [-1,1])add(side*1.03,.48,kind>2?3.89:3.74,.97,.06,kind>2?.58:.46,kind>2?-side*.27:0)
+  for(const side of kind===4?[-1,1]:[0])add(side*.93,1.17,3.91,.08,.69,.41)
   if(kind>2){
-    add(0,0,-3.25,.41,.36,1.23)
-    for(const side of [-1,1]){
-      add(side*2.9,0,1.35,2.68,.09,kind===4?.97:.62,-side*.42)
-      add(side*.6,0,2,.32,.31,1.64)
+    add(0,0,-3.25,.36,.33,1.11)
+    for(const side of [-1,1])add(side*.6,0,1.39,.36,.35,2.22)
+  }
+  // Slanted boxes follow the dihedral and sweep. Inset the leading edge
+  // where the chord narrows, leaving the painted tip outside the hitbox.
+  for(const lower of kind===1?[false,true]:[false]){
+    const end=lower?4.97:kind===1?5.46:5.64
+    for(const side of [-1,1])for(let i=0;i<3;i++){
+      const lo=.4+(end-.4)*i/3,hi=lo+(end-.4)/3
+      const a=wingStation(kind,lo,lower),b=wingStation(kind,hi,lower)
+      const za=a.z+(a.back-a.front)/2,zb=b.z+(b.back-b.front)/2
+      add(side*(lo+hi)/2,(a.y+b.y)/2,(za+zb)/2,(hi-lo)/2,b.thick*.75,(b.back+b.front)*.47)
+      const axis=parts.at(-1).local[1]
+      axis.y=side*(b.y-a.y)/2;axis.z=side*(zb-za)/2
     }
-  }else{
-    add(0,.85,0,5.64,.08,.72)
-    if(kind===1)add(0,-.36,0,5,.06,.57)
   }
   const rotation=new Quaternion(),angles=new Euler(0,0,0,'YXZ')
   return {parts,pose(pitch,heading,bank){
