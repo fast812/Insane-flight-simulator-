@@ -1,18 +1,32 @@
-// Azure Strait, point-to-point. Coordinates use the same metres as Flight.
-export const gates=[0,36,125,92,-32,-130,-70,58,108,0].map((x,i)=>({
-  x,y:-740+400*i,z:[60,64,83,96,69,49,61,90,75,55][i],
-  w:i===0||i===9?56:43,h:i===0||i===9?34:27,
-  label:i===0?'START':i===9?'FINISH':'CP '+String(i).padStart(2,'0')
-}))
-export const checkpoints=gates.length-2
+// All coordinates in metres. Stable IDs preserve records when courses are reordered.
+function route(id,name,description,color,spacing,width,height,points){
+  const last=points.length-1
+  const gates=points.map(([x,z],i)=>({
+    x,y:-740+spacing*i,z,w:i===0||i===last?56:width,h:i===0||i===last?34:height,
+    label:i===0?'START':i===last?'FINISH':'CP '+String(i).padStart(2,'0')
+  }))
+  return {id,name,description,color,gates,km:(last*spacing/1000).toFixed(1)}
+}
+export const courses=[
+  route('azure','Azure Strait','해상 · 완만한 선회','#59e5d1',400,43,27,
+    [[0,60],[36,64],[125,83],[92,96],[-32,69],[-130,49],[-70,61],[58,90],[108,75],[0,55]]),
+  route('mesa','Red Mesa','사막 · 저공 슬라럼','#ffab69',350,40,24,
+    [[0,60],[-72,51],[-124,48],[-16,69],[103,54],[69,42],[-47,56],[-110,66],[-28,50],[76,45],[0,55]]),
+  route('glacier','Glacier Pass','설산 · 연속 상승과 하강','#94d7ff',500,42,25,
+    [[0,60],[55,98],[164,141],[185,180],[85,149],[-67,98],[-183,65],[-145,111],[-24,158],[103,128],[80,83],[0,55]]),
+  route('metro','Neon Harbor','항구 도시 · 좁은 연속 코너','#e2a1ff',400,34,22,
+    [[0,60],[80,79],[171,61],[74,49],[-65,73],[-157,100],[-56,82],[80,53],[148,71],[28,97],[-104,79],[-135,49],[-29,65],[0,55]])
+]
 export function clock(ms){
   if(ms==null)return '--:--.---'
   const n=Math.round(ms)
   return String(Math.floor(n/60000)).padStart(2,'0')+':'+String(Math.floor(n/1000)%60).padStart(2,'0')+'.'+String(n%1000).padStart(3,'0')
 }
 export class Race{
-  constructor(kind){
-    this.key='skybound.azure.v1.'+kind
+  constructor(kind,course=courses[0]){
+    this.course=course
+    this.gates=course.gates
+    this.key='skybound.'+course.id+'.v1.'+kind
     this.next=0
     this.start=null
     this.ms=0
@@ -29,9 +43,9 @@ export class Race{
     }catch{this.unavailable=true}
   }
   step(p,dt,x,y,z){
-    const gate=gates[this.next]
+    const gate=this.gates[this.next]
     if(this.start!==null)this.ms=Math.round((p.t-this.start)*1000)
-    if(p.z<=8){p.done='수면 충돌';return}
+    if(p.z<=8){p.done=['mesa','glacier'].includes(this.course.id)?'지면 충돌':'수면 충돌';return}
     if(p.y<y){p.done='역방향 비행';return}
     if(y>=gate.y||p.y<gate.y)return
     // Interpolate both position and timestamp at the gate plane, even for jets.
@@ -42,7 +56,7 @@ export class Race{
     }
     if(this.next===0)this.start=at
     this.next++
-    if(this.next===gates.length){
+    if(this.next===this.gates.length){
       this.finished=true
       this.ms=Math.round((at-this.start)*1000)
       this.readBest()
@@ -60,6 +74,7 @@ export class Race{
     }
   }
   summary(){
+    const checkpoints=this.gates.length-2
     return 'LAP '+clock(this.ms)+'　·　CP '+Math.min(checkpoints,Math.max(0,this.next-1))+'/'+checkpoints+
       '　·　'+(this.unavailable?'기록 저장 불가':'BEST '+clock(this.best))
   }

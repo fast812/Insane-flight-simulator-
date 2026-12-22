@@ -1,4 +1,4 @@
-import {Race} from './race.js'
+import {Race} from './race.js?v=18'
 import {canyon,cliffX,stride} from './canyon.js'
 import {Volley} from './volley.js?v=15'
 import {BLOCKS,MOTION,ROWS,FLEET} from './data.js'
@@ -16,9 +16,9 @@ export const ceiling=150, grace=2
 export const focusDelay=10, focusDuration=2, focusRate=.35
 export const boostMax=100, boostDuration=3
 export class Flight{
-  constructor(mode=0,kind=0){
+  constructor(mode=0,kind=0,course){
     this.endless=mode===3||mode===4
-    this.race=mode===5?new Race(kind):null
+    this.race=mode===5?new Race(kind,course):null
     this.volley=mode===4?new Volley():null
     this.mode=mode;this.kind=kind;this.stats=FLEET[kind]
     this.body=hull(kind,this.stats[4])

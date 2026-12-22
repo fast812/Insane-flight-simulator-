@@ -1,15 +1,51 @@
 import * as T from './three.module.min.js'
-import {gates} from './race.js'
+function landscape(root,box,cone,course){
+  const {id,gates}=course
+  const ground={azure:0x087fa6,mesa:0xd5975b,glacier:0xc2e2f2,metro:0x19486e}[id]
+  box(root,0,7,0,16000,2,16000,ground)
+  const span=gates.at(-1).y+2600
+  for(let i=0;i<640;i++){
+    const x=(i*277%1531)-760,y=(i*173%span)-1500
+    box(root,x,8.04,-y,4+i%22,.05,1,id==='mesa'?0xeab87b:id==='glacier'?0xe9faff:0x65cddd)
+  }
+  for(const s of [-1,1])for(let i=0;i<span/155;i++){
+    const z=1350-i*155,t=.5+.5*Math.sin(i*4+s),x=s*(400+115*t)
+    if(id==='mesa'){
+      // Layered sandstone with a cap of lighter rock.
+      const h=42+130*t
+      for(let j=0;j<5;j++){
+        box(root,x,8+h*(j+.5)/5,z,190-j*19,h/5+1,166-j*11,
+          [0x934531,0xb55134,0xda7641,0xb04c2b,0xf7ac62][j])
+      }
+      box(root,x*1.7,8,z,130,370*t,125,0xa75139,cone)
+    }else if(id==='glacier'){
+      const h=230+340*t
+      box(root,x,8,z,135,h*2,178,0x647f9a,cone)
+      box(root,x,8+h*.67,z,47,h*.68,62,0xffffff,cone)
+      for(let j=0;j<8;j++){
+        const tx=s*(262+30*Math.sin(i+j)),tz=z-17*j
+        box(root,tx,12,tz,7,23,7,0x285669,cone)
+        box(root,tx,19,tz,4,12,4,0xffffff,cone)
+      }
+    }else if(id==='metro'){
+      box(root,s*478,10,z,460,6,156,0x303a58)
+      for(let j=0;j<3;j++){
+        const tx=s*(283+90*j),h=70+175*(.5+.5*Math.cos(i*2+s+j*4))
+        const neon=(j+i)%2?0x2ff5ff:0xff5bad
+        box(root,tx,13+h/2,z,62,h,85,j===1?0x465781:0x26304f)
+        box(root,tx,14+h,z,64,3,87,neon)
+        for(let y=26;y<h;y+=16)box(root,tx,y,z+43,56,3,1,neon)
+      }
+    }
+  }
+}
 
 // Build once and reuse the instanced scenery across attempts.
-export function buildTrack(group,box,batch,cone){
+export function buildTrack(group,box,batch,cone,course){
   const sea=group(),white=0xf5faff,navy=0x11223c,orange=0xff5721,mint=0x13f7c7
-  box(sea,0,7,0,16000,2,16000,0x087fa6)
-  for(let i=0;i<640;i++){
-    const x=(i*277%1531)-760,y=(i*173%5311)-1500
-    box(sea,x,8.04,-y,4+i%22,.05,1,0x65cddd)
-  }
-  for(let s of [-1,1])for(let i=0;i<22;i++){
+  const {gates}=course
+  landscape(sea,box,cone,course)
+  if(course.id==='azure')for(let s of [-1,1])for(let i=0;i<22;i++){
     const x=s*(510+155*Math.sin(i*5+s)),z=1350-i*235
     const h=80+60*Math.sin(i*4)
     box(sea,x,7,z,151,3,188,0xffda82)
@@ -60,5 +96,5 @@ export function buildTrack(group,box,batch,cone){
   // Keep the individual label textures out of the static batch.
   const signs=sea.children.filter(m=>m.material?.map)
   sea.remove(...signs);batch(sea);sea.add(...signs)
-  return {sea,markers}
+  return {sea,markers,course}
 }

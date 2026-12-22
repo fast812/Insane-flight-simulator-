@@ -1,12 +1,13 @@
-import {gates} from './race.js'
+import {courses,Race,clock} from './race.js?v=18'
 import {canyon} from './canyon.js'
 import {FLEET,ROWS,BLOCKS} from './data.js'
-import {Flight,modes,clamp,rad,ceiling,grace,boostMax,boostDuration,focusDelay,focusDuration} from './flight.js?v=17'
-import {resize,draw} from './scene.js?v=17'
+import {Flight,modes,clamp,rad,ceiling,grace,boostMax,boostDuration,focusDelay,focusDuration} from './flight.js?v=18'
+import {resize,draw} from './scene.js?v=18'
 import {intensity} from './boost-fx.js?v=15'
 const $=id=>document.getElementById(id)
 const keys=new Set(),down=k=>Number(keys.has(k))
 const names=['경비행기','곡예기','레이싱 프로펠러기','소형 제트기','고출력 제트기']
+let selectedCourse=courses[0]
 let p,view=0,low=false,muted=false,paused=false,audio,sources=[],acc=0,last=0,frames=0,fps=0,elapsed=0,ui=0
 let look=[0,0],stick=null,layout=null,keyboard=false,synced=false,previous=[],phase=0,base=[],profile=[],minimum=[]
 const bar=document.querySelector('footer')
@@ -64,9 +65,28 @@ function mix(quiet){
     src.playbackRate.setTargetAtTime(rate*(1+.24*kick)*(p.focus>0?.68:1),audio.currentTime,.05)
   })
 }
+function chooseCourse(){
+  const list=$('routes')
+  list.replaceChildren()
+  for(const course of courses){
+    const {name,description,km,gates,color}=course
+    const button=document.createElement('button')
+    const record=new Race(p.kind,course)
+    const points=gates.map((g,i)=>[6+i*228/(gates.length-1),33+g.x*.145])
+    button.style.setProperty('--accent',color)
+    button.innerHTML='<strong>'+name+'</strong><small>'+description+'</small>'+
+      '<svg aria-hidden="true" viewBox="0 0 240 66"><polyline fill="none" stroke="currentColor" stroke-width="2" points="'+points.join(' ')+'"/>'+
+      points.map(([x,y],i)=>'<circle cx="'+x+'" cy="'+y+'" r="'+(i&&i<points.length-1?2.6:5)+'" fill="currentColor"/>').join('')+
+      '</svg><span>'+km+' km　·　CP '+(gates.length-2)+'</span><small>BEST　'+(record.unavailable?'저장 불가':clock(record.best))+'</small>'
+    button.onclick=()=>{selectedCourse=course;$('courseMenu').close();reset(5)}
+    list.append(button)
+  }
+  $('racePlane').textContent=FLEET[p.kind][0]+' · 코스를 선택하면 새 레이스가 시작됩니다.'
+  show('courseMenu')
+}
 function reset(mode=0,kind=p?.kind||0){
   if(alarm)alarm.gain.setTargetAtTime(0,audio.currentTime,.01)
-  p=new Flight(mode,kind);paused=false;view=0;acc=0;look=[0,0];synced=false;keys.clear()
+  p=new Flight(mode,kind,selectedCourse);paused=false;view=0;acc=0;look=[0,0];synced=false;keys.clear()
   document.querySelectorAll('[data-mode]').forEach(b=>b.classList.toggle('on',+b.dataset.mode===mode))
   $('choose').textContent=FLEET[kind][0]+' ▾'
   $('end').hidden=true;ui=0
@@ -79,6 +99,7 @@ function show(id){
 }
 function action(k){
   const mode=['','KeyG','KeyX','KeyE','KeyY','KeyU'].indexOf(k)
+  if(mode===5&&p.mode!==5){chooseCourse();return}
   if(mode>0){reset(p.mode===mode?0:mode);return}
   if(/^Digit[1-5]$/.test(k)){reset(p.mode,+k.slice(-1)-1);return}
   switch(k){
@@ -116,7 +137,7 @@ $('choose').onclick=()=>{
 }
 $('resume').onclick=()=>{if(p.done)reset(p.mode);else paused=false;ui=0}
 document.querySelectorAll('.close').forEach(b=>b.onclick=()=>b.closest('dialog').close())
-document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>reset(+b.dataset.mode))
+document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>+b.dataset.mode===5?chooseCourse():reset(+b.dataset.mode))
 document.querySelectorAll('[data-key]').forEach(b=>{
   b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);keys.add(b.dataset.key)}
   b.onlostpointercapture=()=>keys.delete(b.dataset.key)
@@ -206,7 +227,7 @@ function hud(){
   if(p.acro&&!p.mode)tip='ACRO　·　착륙 전 수평 자세에서 J로 해제'
   if(matchMedia('(pointer:coarse)').matches&&!p.air)tip='출력 ＋ 길게　·　61 kt에서 ↓'
   if(p.mode&&!p.race&&p.z>=ceiling-15)tip='고도 제한 '+ceiling+' m (약 '+num(ceiling*3.281)+' ft) · 하강하세요'+(p.over?' · '+(Math.ceil((grace-p.over)*10)/10).toFixed(1)+'초 남음':'')
-  if(p.race&&!p.race.next)tip='AZURE STRAIT　·　출발선 통과 시 계측 시작'
+  if(p.race&&!p.race.next)tip=p.race.course.name+'　·　출발선 통과 시 계측 시작'
   $('tip').textContent=p.done||paused?'':tip
   $('shade').style.opacity=p.black
   $('bonus').textContent=p.t<p.until?p.note:''
@@ -234,7 +255,7 @@ function hud(){
     bend=offset>11?'우회전 ▶':offset< -11?'◀ 좌회전':'직진'
   }
   if(p.race&&!p.done){
-    const race=p.race,gate=gates[race.next]
+    const race=p.race,gate=race.gates[race.next]
     const dx=gate.x-p.x,dz=gate.z-p.z
     const steer=Math.abs(dx)<8?'':(dx>0?'▶':'◀')+num(Math.abs(dx))+' m '
     const height=Math.abs(dz)<6?'':(dz>0?'↑':'↓')+num(Math.abs(dz))+' m'
@@ -254,7 +275,7 @@ function hud(){
   $('end').hidden=!p.done&&!paused
   if(!$('end').hidden){
     $('end').querySelector('h2').textContent=p.done||'일시정지'
-    $('end').querySelector('p').textContent=p.race?'AZURE STRAIT · '+FLEET[p.kind][0]+'　'+p.race.summary():modes[p.mode]+'　'+num(p.score)+' 점　'+p.t.toFixed(1)+' s'+(p.volley?' · 회피 '+p.volley.evaded+'회':'')
+    $('end').querySelector('p').textContent=p.race?p.race.course.name+' · '+FLEET[p.kind][0]+'　'+p.race.summary():modes[p.mode]+'　'+num(p.score)+' 점　'+p.t.toFixed(1)+' s'+(p.volley?' · 회피 '+p.volley.evaded+'회':'')
     $('resume').textContent=p.done?(stick&&!keyboard?'다시 도전 (R / HOTAS 11)':'다시 도전 (R)'):'계속 (P)'
   }
 }
