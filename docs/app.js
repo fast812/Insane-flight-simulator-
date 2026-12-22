@@ -1,8 +1,8 @@
-import {courses,Race,clock} from './race.js?v=18'
+import {courses,Race,clock} from './race.js?v=19'
 import {canyon} from './canyon.js'
 import {FLEET,ROWS,BLOCKS} from './data.js'
-import {Flight,modes,clamp,rad,ceiling,grace,boostMax,boostDuration,focusDelay,focusDuration} from './flight.js?v=18'
-import {resize,draw} from './scene.js?v=18'
+import {Flight,modes,clamp,rad,ceiling,grace,boostMax,boostDuration,focusDelay,focusDuration} from './flight.js?v=19'
+import {resize,draw} from './scene.js?v=19'
 import {intensity} from './boost-fx.js?v=15'
 const $=id=>document.getElementById(id)
 const keys=new Set(),down=k=>Number(keys.has(k))
@@ -77,7 +77,8 @@ function chooseCourse(){
     button.innerHTML='<strong>'+name+'</strong><small>'+description+'</small>'+
       '<svg aria-hidden="true" viewBox="0 0 240 66"><polyline fill="none" stroke="currentColor" stroke-width="2" points="'+points.join(' ')+'"/>'+
       points.map(([x,y],i)=>'<circle cx="'+x+'" cy="'+y+'" r="'+(i&&i<points.length-1?2.6:5)+'" fill="currentColor"/>').join('')+
-      '</svg><span>'+km+' km　·　CP '+(gates.length-2)+'</span><small>BEST　'+(record.unavailable?'저장 불가':clock(record.best))+'</small>'
+      '</svg><span>'+km+' km　·　CP '+(gates.length-2)+'</span><small>BEST　'+(record.unavailable?'저장 불가':clock(record.best))+'</small>'+
+      '<small class="teal">'+(record.ghost.replay?'GHOST　'+clock(record.ghost.duration):'첫 완주 후 고스트 생성')+'</small>'
     button.onclick=()=>{selectedCourse=course;$('courseMenu').close();reset(5)}
     list.append(button)
   }
@@ -87,6 +88,7 @@ function chooseCourse(){
 function reset(mode=0,kind=p?.kind||0){
   if(alarm)alarm.gain.setTargetAtTime(0,audio.currentTime,.01)
   p=new Flight(mode,kind,selectedCourse);paused=false;view=0;acc=0;look=[0,0];synced=false;keys.clear()
+  if(p.race)p.race.ghost.enabled=$('ghostToggle').checked
   document.querySelectorAll('[data-mode]').forEach(b=>b.classList.toggle('on',+b.dataset.mode===mode))
   $('choose').textContent=FLEET[kind][0]+' ▾'
   $('end').hidden=true;ui=0
@@ -103,6 +105,9 @@ function action(k){
   if(mode>0){reset(p.mode===mode?0:mode);return}
   if(/^Digit[1-5]$/.test(k)){reset(p.mode,+k.slice(-1)-1);return}
   switch(k){
+    case 'KeyO':
+      if(p.race)$('ghostToggle').checked=p.race.ghost.enabled=!p.race.ghost.enabled
+      break
     case 'KeyR':reset(p.mode);break
     case 'KeyQ':if(!paused&&!dialog())p.focusNow();break
     case 'KeyZ':if(!paused&&!dialog())p.ignite();break
@@ -135,6 +140,7 @@ $('choose').onclick=()=>{
   })
   show('menu')
 }
+$('ghostToggle').onchange=()=>{if(p.race)p.race.ghost.enabled=$('ghostToggle').checked}
 $('resume').onclick=()=>{if(p.done)reset(p.mode);else paused=false;ui=0}
 document.querySelectorAll('.close').forEach(b=>b.onclick=()=>b.closest('dialog').close())
 document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>+b.dataset.mode===5?chooseCourse():reset(+b.dataset.mode))
@@ -260,7 +266,7 @@ function hud(){
     const steer=Math.abs(dx)<8?'':(dx>0?'▶':'◀')+num(Math.abs(dx))+' m '
     const height=Math.abs(dz)<6?'':(dz>0?'↑':'↓')+num(Math.abs(dz))+' m'
     $('goal').innerHTML='<span class="teal">'+gate.label+'</span>　'+num(gate.y-p.y)+' m　'+steer+height+
-      '<small>'+race.summary()+'</small>'
+      '<small>'+race.summary()+'</small><small class="teal">'+race.ghostStatus(p.y)+'</small>'
   }else if(p.volley&&!p.done){
     const {wave,live,next,evaded,pattern}=p.volley
     const target=live.find(m=>m.y>p.y)
@@ -276,6 +282,10 @@ function hud(){
   if(!$('end').hidden){
     $('end').querySelector('h2').textContent=p.done||'일시정지'
     $('end').querySelector('p').textContent=p.race?p.race.course.name+' · '+FLEET[p.kind][0]+'　'+p.race.summary():modes[p.mode]+'　'+num(p.score)+' 점　'+p.t.toFixed(1)+' s'+(p.volley?' · 회피 '+p.volley.evaded+'회':'')
+    if(p.race?.finished){
+      const ghost=p.race.ghost
+      if(ghost.failed||ghost.saved)$('end').querySelector('p').textContent+=ghost.failed?' · 고스트 저장 불가':' · 고스트 저장 완료'
+    }
     $('resume').textContent=p.done?(stick&&!keyboard?'다시 도전 (R / HOTAS 11)':'다시 도전 (R)'):'계속 (P)'
   }
 }

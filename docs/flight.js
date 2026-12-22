@@ -1,4 +1,4 @@
-import {Race} from './race.js?v=18'
+import {Race} from './race.js?v=19'
 import {canyon,cliffX,stride} from './canyon.js'
 import {Volley} from './volley.js?v=15'
 import {BLOCKS,MOTION,ROWS,FLEET} from './data.js'

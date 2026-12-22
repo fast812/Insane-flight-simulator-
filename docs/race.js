@@ -1,3 +1,4 @@
+import {Ghost} from './ghost.js'
 // All coordinates in metres. Stable IDs preserve records when courses are reordered.
 function route(id,name,description,color,spacing,width,height,points){
   const last=points.length-1
@@ -27,6 +28,7 @@ export class Race{
     this.course=course
     this.gates=course.gates
     this.key='skybound.'+course.id+'.v1.'+kind
+    this.ghost=new Ghost(this.key)
     this.next=0
     this.start=null
     this.ms=0
@@ -47,7 +49,10 @@ export class Race{
     if(this.start!==null)this.ms=Math.round((p.t-this.start)*1000)
     if(p.z<=8){p.done=['mesa','glacier'].includes(this.course.id)?'지면 충돌':'수면 충돌';return}
     if(p.y<y){p.done='역방향 비행';return}
-    if(y>=gate.y||p.y<gate.y)return
+    if(y>=gate.y||p.y<gate.y){
+      if(this.start!==null)this.ghost.capture(this.ms,p)
+      return
+    }
     // Interpolate both position and timestamp at the gate plane, even for jets.
     const f=(gate.y-y)/(p.y-y),at=p.t-dt*(1-f)
     if(Math.abs(x+(p.x-x)*f-gate.x)>gate.w||Math.abs(z+(p.z-z)*f-gate.z)>gate.h){
@@ -55,6 +60,8 @@ export class Race{
       return
     }
     if(this.next===0)this.start=at
+    this.ms=Math.round((p.t-this.start)*1000)
+    this.ghost.capture(Math.round((at-this.start)*1000),p,x+(p.x-x)*f,gate.y,z+(p.z-z)*f,true)
     this.next++
     if(this.next===this.gates.length){
       this.finished=true
@@ -67,11 +74,22 @@ export class Race{
           this.record=true
         }catch{this.unavailable=true}
       }
+      this.ghost.finish()
       p.done=this.record?'개인 최고 기록!':'레이스 완주'
     }else{
       p.note=gate.label+'  ·  '+(this.next===1?'GO!':clock((at-this.start)*1000))
       p.until=p.t+1.1
     }
+  }
+  ghostStatus(y){
+    const ghost=this.ghost
+    if(!ghost.enabled)return '고스트 꺼짐 · O'
+    if(!ghost.replay)return '첫 완주 후 고스트 생성'
+    if(this.start===null)return 'GHOST '+clock(ghost.duration)+' · O 숨기기'
+    const other=ghost.sample(this.ms)
+    if(!other)return '고스트 완주 · '+clock(ghost.duration)
+    const gap=Math.round(y-other.y)
+    return 'GHOST · '+(gap===0?'나란히':Math.abs(gap)+' m '+(gap>0?'앞서는 중':'뒤처짐'))+' · O 숨기기'
   }
   summary(){
     const checkpoints=this.gates.length-2

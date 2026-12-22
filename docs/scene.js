@@ -5,7 +5,7 @@ import {canyon} from './canyon.js'
 import {maxShots} from './volley.js?v=15'
 import * as T from './three.module.min.js'
 import {exhaust,updateEffects} from './boost-fx.js?v=15'
-import {river,rad,clamp,ceiling} from './flight.js?v=18'
+import {river,rad,clamp,ceiling} from './flight.js?v=19'
 import {aircraft} from './aircraft.js'
 const {sin,cos,PI}=Math
 const scene=new T.Scene(),cam=new T.PerspectiveCamera(56,1,.08,14000)
@@ -102,6 +102,20 @@ const shadow=group(),silhouette=group(shadow)
 shadow.scale.y=.0006
 const shadeMaterial=new T.MeshBasicMaterial({color:0x233345,side:T.DoubleSide})
 const flames=exhaust(),fleet=new Map()
+// Independent mesh and material. No collision body or flight physics.
+const ghostPaint=new T.MeshBasicMaterial({color:0x50fff6,transparent:true,depthWrite:false})
+const rival=group()
+function drawGhost(p){
+  rival.visible=false
+  if(!p.race||p.race.start===null||p.done)return
+  const pos=p.race.ghost.sample(p.race.ms,rival.quaternion)
+  if(!pos)return
+  rival.position.set(pos.x,pos.z+1.4,-pos.y)
+  // Fade near the player and camera so coincident paths never obscure the view.
+  const distance=Math.min(rival.position.distanceTo(hero.position),rival.position.distanceTo(cam.position))
+  ghostPaint.opacity=.48*clamp((distance-2)/9)
+  rival.visible=ghostPaint.opacity>0
+}
 let model,kind=-1
 function plane(n){
   kind=n;hero.clear();silhouette.clear()
@@ -113,6 +127,10 @@ function plane(n){
   const shape=new T.Mesh(outline.geometry,shadeMaterial)
   shape.scale.copy(model.root.scale)
   silhouette.add(shape)
+  rival.clear()
+  const ghost=new T.Mesh(outline.geometry,ghostPaint)
+  ghost.scale.copy(model.root.scale)
+  rival.add(ghost)
   flames.scale.x=model.root.scale.x
 }
 let active=null,obstacles=new Map(),sections=new Map()
@@ -230,6 +248,7 @@ export function draw(p,view,look){
     cam.lookAt(hero.position.clone().addScaledVector(dir,view===2?0:7))
     if(!view&&!p.acro)cam.rotateZ(-p.bank*rad*.1)
   }
+  drawGhost(p)
   displayVolley(p)
   dome.position.copy(cam.position);renderer.render(scene,cam)
   if(view===1){cabin??=cockpit();cabin.render(renderer,p,look,!clouds.visible)}
