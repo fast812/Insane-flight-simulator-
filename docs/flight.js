@@ -1,3 +1,4 @@
+import {Race} from './race.js'
 import {canyon,cliffX,stride} from './canyon.js'
 import {Volley} from './volley.js?v=15'
 import {BLOCKS,MOTION,ROWS,FLEET} from './data.js'
@@ -10,24 +11,25 @@ export function river(y){
   const [a,w]=ROWS[i-1]||[0,60],[b,v]=ROWS[i]
   return [a+(b-a)*(u-i),w+(v-w)*(u-i)]
 }
-export const modes=['자유비행','EXPERT','CRAZY','ENDLESS','MISSILE ESCAPE']
+export const modes=['자유비행','EXPERT','CRAZY','ENDLESS','MISSILE ESCAPE','RACE']
 export const ceiling=150, grace=2
 export const focusDelay=10, focusDuration=2, focusRate=.35
 export const boostMax=100, boostDuration=3
 export class Flight{
   constructor(mode=0,kind=0){
     this.endless=mode===3||mode===4
+    this.race=mode===5?new Race(kind):null
     this.volley=mode===4?new Volley():null
     this.mode=mode;this.kind=kind;this.stats=FLEET[kind]
     this.body=hull(kind,this.stats[4])
     this.focusCharge=0;this.focus=0
     this.charge=0;this.boost=0;this.stunt=false;this.inverted=false
-    this.x=0;this.y=-920;this.z=mode===2?48:mode?58:0
+    this.x=0;this.y=this.race?-1020:-920;this.z=mode===2?48:mode?58:0
     this.air=!!mode;this.v=mode?45:0;this.vs=this.h=this.pitch=this.bank=this.t=0
     this.gear=this.targetGear=mode?0:1;this.flap=this.targetFlap=this.trim=0
     this.throttle=mode?.415:0;this.rpm=720+1980*this.throttle
     this.r=this.e=this.rudder=0;this.g=1;this.black=0
-    this.weather=mode?2:1;this.wind=0;this.acro=false
+    this.weather=this.race?0:mode?2:1;this.wind=0;this.acro=false
     this.q=new Quaternion();this.rot=new Euler(0,0,0,'YXZ');this.f=new Vector3()
     this.time=mode===1?100:mode===2?102:Infinity
     this.total=[0,BLOCKS.length,ROWS.length,Infinity,Infinity][mode]
@@ -130,7 +132,7 @@ export class Flight{
     let f=1-exp(-6*dt)
     this.r+=(r-this.r)*f;this.e+=(e-this.e)*f;this.rudder+=(y-this.rudder)*f
     this.black=clamp(this.black+dt*(abs(this.g)>6?.65:-.85),0,.82)
-    const [,cap,power,rate]=this.stats, v=this.v,old=this.y,oldX=this.x
+    const [,cap,power,rate]=this.stats, v=this.v,old=this.y,oldX=this.x,oldZ=this.z
     const limit=this.acro||this.kind?cap:105
     const extra=this.boost>0?7+power*.6:0
     // Let excess speed bleed off after boost instead of snapping to the cap.
@@ -163,7 +165,7 @@ export class Flight{
       this.vs+=az*dt;this.v=clamp(v+dt*(ax+extra),0,top)
       this.h+=dt*(this.rudder*(air?8:22)*clamp(v/7)+lift*sin(this.bank*rad)/max(19,v)/rad)
       // Give faster aircraft enough bank authority for the same bends.
-      if(this.endless&&air)this.h+=dt*max(0,v-48)*.20*sin(this.bank*rad)
+      if((this.endless||this.race)&&air)this.h+=dt*max(0,v-48)*.20*sin(this.bank*rad)
       this.x+=(v*sin(this.h*rad)+this.wind*clamp(this.z/8))*dt;this.y+=v*cos(this.h*rad)*dt
     }
     if(this.endless){
@@ -176,7 +178,8 @@ export class Flight{
       if(this.air)this.landed=true
       this.air=false;this.vs=0
     }else{this.air=true;this.landed=false}
-    if(this.mode&&!this.done)this.check(old,dt)
+    if(this.race&&!this.done)this.race.step(this,dt,oldX,old,oldZ)
+    else if(this.mode&&!this.done)this.check(old,dt)
     if(this.volley&&!this.done)this.volley.step(this,dt,this.y-old,this.x-oldX)
   }
   check(old,dt){

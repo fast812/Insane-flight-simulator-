@@ -1,10 +1,11 @@
+import {buildTrack} from './race-track.js'
 import {cockpit} from './cockpit.js'
 import {canyonMesh} from './canyon-mesh.js'
 import {canyon} from './canyon.js'
 import {maxShots} from './volley.js?v=15'
 import * as T from './three.module.min.js'
 import {exhaust,updateEffects} from './boost-fx.js?v=15'
-import {river,rad,clamp,ceiling} from './flight.js?v=15'
+import {river,rad,clamp,ceiling} from './flight.js?v=17'
 import {aircraft} from './aircraft.js'
 const {sin,cos,PI}=Math
 const scene=new T.Scene(),cam=new T.PerspectiveCamera(56,1,.08,14000)
@@ -159,12 +160,19 @@ function barrier(parent,b,mode){
   for(let l=-h+6;l<h-1;l+=8)box(g,0,l,d+.02,2*w-3,.69,.21,rock?0xdf784f:0x546d7b)
   batch(g);return g
 }
+let circuit
 function updateCourse(p){
   if(active!==p){
     for(const node of [...sections.values(),...obstacles.values()])clear(node)
     sections.clear();obstacles.clear();active=p
   }
-  track.visible=!!p.mode;coast.visible=!p.mode
+  track.visible=!!p.mode&&!p.race;coast.visible=!p.mode
+  if(p.race)circuit??=buildTrack(group,box,batch,cone)
+  if(circuit)circuit.sea.visible=!!p.race
+  if(p.race){
+    circuit.markers.forEach((m,i)=>m.visible=i===p.race.next)
+    return
+  }
   if(!p.mode)return
   const j=Math.floor(p.y/340)
   for(const [id,g] of sections)if(id<j-1||id>j+4){clear(g);sections.delete(id)}

@@ -1,7 +1,8 @@
+import {gates} from './race.js'
 import {canyon} from './canyon.js'
 import {FLEET,ROWS,BLOCKS} from './data.js'
-import {Flight,modes,clamp,rad,ceiling,grace,boostMax,boostDuration,focusDelay,focusDuration} from './flight.js?v=15'
-import {resize,draw} from './scene.js?v=16'
+import {Flight,modes,clamp,rad,ceiling,grace,boostMax,boostDuration,focusDelay,focusDuration} from './flight.js?v=17'
+import {resize,draw} from './scene.js?v=17'
 import {intensity} from './boost-fx.js?v=15'
 const $=id=>document.getElementById(id)
 const keys=new Set(),down=k=>Number(keys.has(k))
@@ -77,7 +78,7 @@ function show(id){
   $(id).showModal()
 }
 function action(k){
-  const mode=['','KeyG','KeyX','KeyE','KeyY'].indexOf(k)
+  const mode=['','KeyG','KeyX','KeyE','KeyY','KeyU'].indexOf(k)
   if(mode>0){reset(p.mode===mode?0:mode);return}
   if(/^Digit[1-5]$/.test(k)){reset(p.mode,+k.slice(-1)-1);return}
   switch(k){
@@ -204,7 +205,8 @@ function hud(){
   let tip=!p.air?(p.landed?'착륙 성공 · S 출력 감소 + Space 제동':p.v<30?'W 가속　·　61 kt에서 ↓ 당기기　·　N 공중 출발':'↓ 약 1초 당겨 이륙'):(p.v<24?'실속 위험 · W 가속':p.gear<1&&p.z<18&&p.vs<0?'H 랜딩기어 내림':'')
   if(p.acro&&!p.mode)tip='ACRO　·　착륙 전 수평 자세에서 J로 해제'
   if(matchMedia('(pointer:coarse)').matches&&!p.air)tip='출력 ＋ 길게　·　61 kt에서 ↓'
-  if(p.mode&&p.z>=ceiling-15)tip='고도 제한 '+ceiling+' m (약 '+num(ceiling*3.281)+' ft) · 하강하세요'+(p.over?' · '+(Math.ceil((grace-p.over)*10)/10).toFixed(1)+'초 남음':'')
+  if(p.mode&&!p.race&&p.z>=ceiling-15)tip='고도 제한 '+ceiling+' m (약 '+num(ceiling*3.281)+' ft) · 하강하세요'+(p.over?' · '+(Math.ceil((grace-p.over)*10)/10).toFixed(1)+'초 남음':'')
+  if(p.race&&!p.race.next)tip='AZURE STRAIT　·　출발선 통과 시 계측 시작'
   $('tip').textContent=p.done||paused?'':tip
   $('shade').style.opacity=p.black
   $('bonus').textContent=p.t<p.until?p.note:''
@@ -231,7 +233,14 @@ function hud(){
     const offset=canyon(p.y+lookAhead)[0]-p.x-lookAhead*Math.tan(clamp(p.h*rad,-1.35,1.35))
     bend=offset>11?'우회전 ▶':offset< -11?'◀ 좌회전':'직진'
   }
-  if(p.volley&&!p.done){
+  if(p.race&&!p.done){
+    const race=p.race,gate=gates[race.next]
+    const dx=gate.x-p.x,dz=gate.z-p.z
+    const steer=Math.abs(dx)<8?'':(dx>0?'▶':'◀')+num(Math.abs(dx))+' m '
+    const height=Math.abs(dz)<6?'':(dz>0?'↑':'↓')+num(Math.abs(dz))+' m'
+    $('goal').innerHTML='<span class="teal">'+gate.label+'</span>　'+num(gate.y-p.y)+' m　'+steer+height+
+      '<small>'+race.summary()+'</small>'
+  }else if(p.volley&&!p.done){
     const {wave,live,next,evaded,pattern}=p.volley
     const target=live.find(m=>m.y>p.y)
     const warning=target?pattern+'<br>'+p.volley.count+'발 · '+(target.locked?'회피!':'추적 중')+' '+num(target.y-p.y)+' m':'다음 발사 '+Math.max(0,Math.ceil(next-p.t))+'초'
@@ -245,7 +254,7 @@ function hud(){
   $('end').hidden=!p.done&&!paused
   if(!$('end').hidden){
     $('end').querySelector('h2').textContent=p.done||'일시정지'
-    $('end').querySelector('p').textContent=modes[p.mode]+'　'+num(p.score)+' 점　'+p.t.toFixed(1)+' s'+(p.volley?' · 회피 '+p.volley.evaded+'회':'')
+    $('end').querySelector('p').textContent=p.race?'AZURE STRAIT · '+FLEET[p.kind][0]+'　'+p.race.summary():modes[p.mode]+'　'+num(p.score)+' 점　'+p.t.toFixed(1)+' s'+(p.volley?' · 회피 '+p.volley.evaded+'회':'')
     $('resume').textContent=p.done?(stick&&!keyboard?'다시 도전 (R / HOTAS 11)':'다시 도전 (R)'):'계속 (P)'
   }
 }
