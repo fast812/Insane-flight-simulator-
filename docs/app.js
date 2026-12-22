@@ -1,8 +1,8 @@
 import {courses,Race,clock} from './race.js?v=19'
 import {canyon} from './canyon.js'
 import {FLEET,ROWS,BLOCKS} from './data.js'
-import {Flight,modes,clamp,rad,ceiling,grace,boostMax,boostDuration,focusDelay,focusDuration} from './flight.js?v=19'
-import {resize,draw} from './scene.js?v=19'
+import {Flight,modes,clamp,rad,ceiling,grace,boostMax,boostDuration,focusDelay,focusDuration} from './flight.js?v=20'
+import {resize,draw} from './scene.js?v=20'
 import {intensity} from './boost-fx.js?v=15'
 const $=id=>document.getElementById(id)
 const keys=new Set(),down=k=>Number(keys.has(k))
@@ -239,20 +239,24 @@ function hud(){
   $('bonus').textContent=p.t<p.until?p.note:''
   $('goal').innerHTML=''
   const gauge=$('boost')
-  gauge.hidden=!p.endless||!!p.done
+  gauge.hidden=!p.canBoost||!!p.done
+  gauge.classList.toggle('racing',!!p.race)
   const focus=$('focus'),slowing=p.focus>0,charged=p.focusCharge>=focusDelay
-  focus.hidden=gauge.hidden
+  focus.hidden=!p.endless||!!p.done
   document.body.classList.toggle('slowing',slowing&&!focus.hidden&&!paused)
-  if(!gauge.hidden){
+  if(!focus.hidden){
     focus.disabled=paused||!charged
     focus.classList.toggle('active',slowing)
     $('focusFill').style.transform='scaleX('+(slowing?p.focus/focusDuration:p.focusCharge/focusDelay)+')'
     $('focusStatus').textContent=slowing?(Math.ceil(p.focus*10)/10).toFixed(1)+' s':charged?'사용 가능':Math.floor(p.focusCharge*100/focusDelay)+'%'
+  }
+  if(!gauge.hidden){
     const active=p.boost>0,ready=p.charge>=boostMax
     gauge.disabled=paused||!ready
     gauge.classList.toggle('active',active)
     $('fill').style.transform='scaleX('+(active?p.boost/boostDuration:p.charge/boostMax)+')'
-    $('status').textContent=active?'가속 중 '+(Math.ceil(p.boost*10)/10).toFixed(1)+' s':ready?'사용 가능':p.charge+'%'
+    $('status').textContent=active?'가속 중 '+(Math.ceil(p.boost*10)/10).toFixed(1)+' s':
+      p.race?(ready?'100% · 1회':'사용 완료'):ready?'사용 가능':p.charge+'%'
   }
   let bend=''
   if(p.endless&&!p.done){

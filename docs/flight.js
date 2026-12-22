@@ -23,7 +23,8 @@ export class Flight{
     this.mode=mode;this.kind=kind;this.stats=FLEET[kind]
     this.body=hull(kind,this.stats[4])
     this.focusCharge=0;this.focus=0
-    this.charge=0;this.boost=0;this.stunt=false;this.inverted=false
+    this.canBoost=this.endless||!!this.race
+    this.charge=this.race?boostMax:0;this.boost=0;this.stunt=false;this.inverted=false
     this.x=0;this.y=this.race?-1020:-920;this.z=mode===2?48:mode?58:0
     this.air=!!mode;this.v=mode?45:0;this.vs=this.h=this.pitch=this.bank=this.t=0
     this.gear=this.targetGear=mode?0:1;this.flap=this.targetFlap=this.trim=0
@@ -109,7 +110,7 @@ export class Flight{
     return min(.1,seconds)*(seconds>0?(slow*focusRate+normal)/seconds:1)
   }
   ignite(){
-    if(!this.endless||this.done||this.boost>0||this.charge<boostMax)return
+    if(!this.canBoost||this.done||this.boost>0||this.charge<boostMax)return
     this.charge=0;this.boost=boostDuration
   }
   toggle(){
@@ -136,7 +137,7 @@ export class Flight{
     const limit=this.acro||this.kind?cap:105
     const extra=this.boost>0?7+power*.6:0
     // Let excess speed bleed off after boost instead of snapping to the cap.
-    const top=extra?limit*1.25:this.endless?max(limit,v-10*dt):limit
+    const top=extra?limit*1.25:this.canBoost?max(limit,v-10*dt):limit
     if(this.acro){
       const auth=clamp(v/32,.2),pr=(this.e*52*rate+this.trim)*auth
       const turn=this.rot.set(pr*rad*dt,-this.rudder*32*rad*dt,-this.r*145*rate*auth*rad*dt,'YXZ')
@@ -168,9 +169,7 @@ export class Flight{
       if((this.endless||this.race)&&air)this.h+=dt*max(0,v-48)*.20*sin(this.bank*rad)
       this.x+=(v*sin(this.h*rad)+this.wind*clamp(this.z/8))*dt;this.y+=v*cos(this.h*rad)*dt
     }
-    if(this.endless){
-      if(this.boost>0)this.boost=this.boost<=dt+1e-9?0:this.boost-dt
-    }
+    if(this.boost>0)this.boost=this.boost<=dt+1e-9?0:this.boost-dt
     this.z+=this.vs*dt
     if(this.z<=0){
       this.z=0

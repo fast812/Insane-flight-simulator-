@@ -38,10 +38,11 @@ assert.equal(new Race(1).ghost.duration,null)
 assert.equal(new Race(0,courses[1]).ghost.duration,null)
 records.clear()
 // Fly each aircraft using only stick, rudder and throttle inputs.
-for(const course of courses)for(let kind=0;kind<5;kind++){
+for(const useBoost of [false,true])for(const course of courses)for(let kind=0;kind<5;kind++){
   const p=new Flight(5,kind,course)
   const axis=x=>clamp(x,-1,1)
   for(let i=0;i<18000&&!p.done;i++){
+    if(useBoost&&p.race.next===course.gates.length-1&&p.charge)p.ignite()
     const g=course.gates[p.race.next],dy=Math.max(40,g.y-p.y)
     const heading=Math.atan2(g.x-p.x,dy)/rad
     const pitch=Math.atan2(g.z-p.z,dy)/rad
@@ -49,12 +50,14 @@ for(const course of courses)for(let kind=0;kind<5;kind++){
     p.step(1/120,[0,axis((pitch-p.pitch)*.22+pitch/(24*p.stats[3])),axis((heading-p.h)*.4),throttle,false,0])
   }
   assert.ok(p.race.finished,JSON.stringify([kind,p.done,p.x,p.y,p.z,p.v]))
+  assert.equal(p.charge,useBoost?0:100)
+  assert.equal(p.boost,0)
   const retry=new Flight(5,kind,course).race
   assert.equal(retry.best,p.race.ms)
   assert.equal(retry.ghost.duration,p.race.ms)
   assert.equal(retry.ghost.sample(0).y,course.gates[0].y)
   assert.equal(retry.ghost.sample(p.race.ms).y,course.gates.at(-1).y)
-  console.log(course.name,p.stats[0],clock(p.race.ms))
+  console.log(useBoost?'Boost':'Normal',course.name,p.stats[0],clock(p.race.ms))
 }
 assert.equal(records.size,2*5*courses.length)
 assert.ok(records.has('skybound.azure.v1.0'))

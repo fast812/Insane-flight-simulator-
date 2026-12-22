@@ -27,6 +27,26 @@ for(let kind=0;kind<5;kind++)for(const acro of [false,true]){
   assert.ok(p.v>baseline.v+5);assert.equal(p.done,'')
   fly(p,1);assert.equal(p.charge,0)
 }
+// Race has one full tank from spawn, with no focus or checkpoint rewards.
+import {courses} from './docs/race.js'
+for(const course of courses)for(let kind=0;kind<5;kind++){
+  const sim=new Flight(5,kind,course),base=new Flight(5,kind,course)
+  assert.equal(sim.charge,100)
+  sim.ignite()
+  fly(sim,120)
+  assert.ok(Math.abs(sim.boost-2)<1e-8)
+  sim.ignite()
+  fly(sim,240);fly(base,360)
+  assert.equal(sim.done,'')
+  assert.ok(sim.v>base.v+5)
+  assert.equal(sim.boost,0)
+  assert.equal(sim.charge,0)
+  sim.ignite()
+  assert.equal(sim.boost,0)
+  sim.simulationDelta(12);sim.focusNow()
+  assert.equal(sim.focus,0)
+  assert.equal(new Flight(5,kind,course).charge,100)
+}
 for(const m of [0,1,2]){
   const p=new Flight(m)
   fly(p,20);assert.equal(p.charge,0)
@@ -36,13 +56,39 @@ const src=readFileSync('docs/app.js','utf8')
 const pad={id:'HOTAS One',index:0,axes:[0,0,0,0],buttons:Array.from({length:10},()=>({pressed:false}))}
 const p=new Flight(3);p.charge=100
 const build=new Function('navigator','p','localStorage','deviceKey','dialog',
-  'let stick=null,layout=null,previous=[],keyboard=false,synced=false,paused=false,ui=0;'+
+  'let stick=null,layout=null,previous=[],keyboard=false,synced=false,paused=false,ui=0,keys=new Set();'+
   src.slice(src.indexOf('function action('),src.indexOf('for(const [id,key]'))+
   src.slice(src.indexOf('function poll()'),src.indexOf('function hud()'))+';return {poll,action}')
 const {poll,action}=build({getGamepads:()=>[pad]},p,{getItem:()=>null},()=>'',()=>false)
 poll();pad.buttons[8].pressed=true;poll();assert.equal(p.boost,3)
 p.boost=0;p.charge=100;poll();assert.equal(p.boost,0)
 action('KeyZ');assert.equal(p.boost,3)
+const race=new Flight(5)
+const controls=build({getGamepads:()=>[pad]},race,{getItem:()=>null},()=>'',()=>false)
+controls.action('KeyP')
+controls.action('KeyZ')
+assert.equal(race.charge,100)
+controls.action('KeyP')
+pad.buttons[8].pressed=false;controls.poll()
+pad.buttons[8].pressed=true;controls.poll()
+assert.equal(race.boost,3)
+fly(race,360)
+controls.action('KeyZ')
+assert.equal(race.boost,0)
+const panel={}
+const element=id=>panel[id]??={classList:{toggle(){}},style:{}}
+const gaugeHud=new Function('p','$','document','paused','boostMax','boostDuration','focusDelay',
+  src.slice(src.indexOf("  const gauge=$('boost')"),src.indexOf("  let bend=")))
+const showGauge=sim=>gaugeHud(sim,element,{body:element('body')},false,100,3,10)
+showGauge(race)
+assert.ok(panel.boost.disabled&&panel.focus.hidden)
+assert.equal(panel.fill.style.transform,'scaleX(0)')
+const fresh=new Flight(5)
+showGauge(fresh)
+assert.ok(!panel.boost.hidden&&!panel.boost.disabled&&panel.focus.hidden)
+assert.equal(panel.fill.style.transform,'scaleX(1)')
+fresh.done='finished';fresh.ignite();showGauge(fresh)
+assert.ok(panel.boost.hidden&&fresh.charge===100)
 console.log('Boost checks passed')
 import {exhaust,updateEffects,intensity} from './docs/boost-fx.js'
 import {PerspectiveCamera} from './docs/three.module.min.js'
