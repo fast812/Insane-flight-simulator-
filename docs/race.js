@@ -18,16 +18,37 @@ export const courses=[
   route('metro','Neon Harbor','항구 도시 · 좁은 연속 코너','#e2a1ff',400,34,22,
     [[0,60],[80,79],[171,61],[74,49],[-65,73],[-157,100],[-56,82],[80,53],[148,71],[28,97],[-104,79],[-135,49],[-29,65],[0,55]])
 ]
+// Signed velocities in course coordinates. Sample by distance so an earlier
+// boost changes exposure time, never the location or direction of a gust.
+const winds={
+  azure:{name:'해풍',cross:3,along:2,lift:.6,period:1050,phase:.5},
+  mesa:{name:'돌풍',cross:5,along:2,lift:1.2,period:610,phase:2.4},
+  glacier:{name:'산악 기류',cross:4,along:3,lift:2.8,period:1300,phase:4.1},
+  metro:{name:'빌딩풍',cross:6,along:2.5,lift:.9,period:720,phase:5.6}
+}
+export function raceWind(course,y){
+  const w=winds[course.id]
+  const a=(y-course.gates[0].y)*2*Math.PI/w.period+w.phase
+  const pulse=Math.sin(3*a+.7)
+  return {
+    cross:w.cross*(.75*Math.sin(a)+.25*pulse),
+    along:w.along*Math.cos(.6*a),
+    lift:w.lift*(.8*Math.sin(1.3*a)+.2*Math.cos(4*a)),
+    gust:w.cross*.09*pulse
+  }
+}
 export function clock(ms){
   if(ms==null)return '--:--.---'
   const n=Math.round(ms)
   return String(Math.floor(n/60000)).padStart(2,'0')+':'+String(Math.floor(n/1000)%60).padStart(2,'0')+'.'+String(n%1000).padStart(3,'0')
 }
 export class Race{
-  constructor(kind,course=courses[0]){
+  constructor(kind,course=courses[0],windy=true){
     this.course=course
     this.gates=course.gates
-    this.key='skybound.'+course.id+'.v1.'+kind
+    this.windy=windy
+    this.windName=windy?winds[course.id].name:'무풍'
+    this.key='skybound.'+course.id+(windy?'.wind1.':'.v1.')+kind
     this.ghost=new Ghost(this.key)
     this.next=0
     this.start=null

@@ -75,9 +75,10 @@ body.slowing #focusEdge{opacity:1}
 #routes small{letter-spacing:0;margin-top:4px}
 @media(max-width:480px){#courseMenu{padding:12px}#routes button{padding:8px;font-size:11px}#routes strong{font-size:14px}}
 /* Leave space for the lap clock and ghost status. */
-#boost.racing{top:190px}
+#goal .wind{color:#ffdc80}
+#boost.racing{top:205px}
 @media(min-width:701px) and (max-width:960px){#boost.racing{top:100px;width:150px;font-size:11px;padding:8px}}
-@media(max-height:510px){#boost.racing{top:145px;width:138px;font-size:10px;padding:6px}}
+@media(max-height:510px){#boost.racing{top:180px;width:138px;font-size:10px;padding:6px}}
 </style>
 </head>
 <body>
@@ -93,7 +94,7 @@ body.slowing #focusEdge{opacity:1}
 <footer class="glass"></footer>
 <section id="touch"><div><button data-key="KeyW">출력 ＋</button><br><button data-key="KeyS">출력 −</button></div><div><button data-key="ArrowUp">↑</button><br><button data-key="ArrowLeft">←</button> <button data-key="ArrowDown">↓</button> <button data-key="ArrowRight">→</button></div></section>
 <div id="end" class="glass" hidden><h2></h2><p></p><button class="primary" id="resume">계속</button></div>
-<dialog id="courseMenu" aria-labelledby="routeTitle"><h2 id="routeTitle">레이스 코스 선택</h2><small id="racePlane"></small><label style="display:block;margin-top:12px"><input type="checkbox" id="ghostToggle" checked> 고스트 기체 표시 (O)</label><div id="routes"></div><button class="primary close">취소</button></dialog>
+<dialog id="courseMenu" aria-labelledby="routeTitle"><h2 id="routeTitle">레이스 코스 선택</h2><small id="racePlane"></small><label style="display:inline-block;margin:12px 16px 0 0"><input type="checkbox" id="raceWind" checked> 코스 바람</label><label><input type="checkbox" id="ghostToggle" checked> 고스트 기체 표시 (O)</label><div id="routes"></div><button class="primary close">취소</button></dialog>
 <dialog id="menu"><h2>기체 선택</h2><div id="choices"></div><p>기체를 바꾸면 현재 비행을 다시 시작합니다.</p><button class="primary close">닫기</button></dialog>
 <dialog id="guide"><h2>비행 안내</h2>
 <p><b class="teal">활주로 출발</b>　W로 출력을 올려 61 kt를 넘기고 ↓를 약 1초 당기세요. 공중에서 시작하려면 N 또는 상단의 도전 모드를 선택하세요.</p>
@@ -101,6 +102,7 @@ body.slowing #focusEdge{opacity:1}
 <p>왼쪽·오른쪽 표시는 피할 방향입니다. 장애물 가까이 통과하면 추가 점수를 받습니다. 코스 고도 제한은 150 m(약 492 ft)입니다. 초과 후 2초 안에 내려오세요. HOTAS 11번 버튼으로 재시작합니다.</p>
 <p><b class="teal">ENDLESS · E</b>　MISSILE과 같은 협곡에서 미사일 없이 장애물을 통과하세요. 상단 화살표가 굽이 방향을 알려줍니다.</p>
 <p><b class="teal">MISSILE ESCAPE · Y</b>　협곡 굽이를 따라 좌우로 선회하세요. 상단 화살표는 앞쪽 물길의 중심 방향입니다. 2초 후 서로 다른 두 패턴이 동시에 3발씩 총 6발을 발사합니다. 주황색과 노란색 원은 기체를 따라오고, 빨간색으로 바뀌면 협곡 내 경로가 고정됩니다. 20초마다 2발씩 늘어 최대 12발이 접근합니다. 두 패턴을 모두 피하면 부스터가 한 번 충전됩니다. 발당 1,000점, 니어미스와 곡예는 각각 500점 추가입니다.</p>
+<p><b class="teal">RACE · 바람</b>　화살표는 기체가 밀리는 방향이며, 풍속 단위는 m/s입니다. 코스 바람을 끄면 기존 무풍 기록과 고스트로 도전합니다.</p>
 <p><b class="teal">RACE · BOOST</b>　레이스마다 100%로 시작합니다. 출발선 전부터 Z, HOTAS 9번 또는 게이지 터치로 한 번만 3초간 가속할 수 있습니다. 사용 후 재충전은 없으며 재시작 시 다시 채워집니다.</p>
 <p>ENDLESS 게이트를 통과하거나 MISSILE에서 한 무리를 피하면 일반 +10%, 니어미스(5 m 미만) 또는 곡예(J로 곡예 전환 후 좌우 80° 이상 기울이기) +30%. 중복 충전은 없으며 100%에서 사용합니다. Z 또는 HOTAS 9번을 누르거나 BOOST를 터치하면 3초간 가속합니다. 가속 중에는 충전되지 않습니다.</p>
 <p>ENDLESS와 MISSILE에서 10초간 생존하면 FOCUS가 충전됩니다. Q 또는 HOTAS 10번을 누르거나 FOCUS를 터치하면 2초간 비행과 장애물, 미사일이 35% 속도로 느려집니다. 종료 후 다시 10초간 충전합니다.</p>
@@ -109,5 +111,5 @@ body.slowing #focusEdge{opacity:1}
 <dialog id="setup"><h2>HOTAS 설정</h2><p id="prompt"></p><p id="axes"></p><button class="primary" id="record">기록</button><button class="close">취소</button></dialog>
 <div id="loading" style="position:fixed;top:42%;width:100%;text-align:center">비행장 준비 중…</div>
 <script>window.addEventListener('error',e=>{document.getElementById('loading').textContent='게임 시작 오류 · '+(e.message||'새로고침 후 다시 시도하세요')})</script>
-<script type="module" src="./app.js?v=20"></script>
+<script type="module" src="./app.js?v=21"></script>
 </body></html>

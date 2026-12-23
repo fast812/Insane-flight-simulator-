@@ -1,13 +1,13 @@
-import {courses,Race,clock} from './race.js?v=19'
+import {courses,Race,clock} from './race.js?v=21'
 import {canyon} from './canyon.js'
 import {FLEET,ROWS,BLOCKS} from './data.js'
-import {Flight,modes,clamp,rad,ceiling,grace,boostMax,boostDuration,focusDelay,focusDuration} from './flight.js?v=20'
-import {resize,draw} from './scene.js?v=20'
+import {Flight,modes,clamp,rad,ceiling,grace,boostMax,boostDuration,focusDelay,focusDuration} from './flight.js?v=21'
+import {resize,draw} from './scene.js?v=21'
 import {intensity} from './boost-fx.js?v=15'
 const $=id=>document.getElementById(id)
 const keys=new Set(),down=k=>Number(keys.has(k))
 const names=['경비행기','곡예기','레이싱 프로펠러기','소형 제트기','고출력 제트기']
-let selectedCourse=courses[0]
+let selectedCourse=courses[0],selectedWind=true
 let p,view=0,low=false,muted=false,paused=false,audio,sources=[],acc=0,last=0,frames=0,fps=0,elapsed=0,ui=0
 let look=[0,0],stick=null,layout=null,keyboard=false,synced=false,previous=[],phase=0,base=[],profile=[],minimum=[]
 const bar=document.querySelector('footer')
@@ -66,28 +66,34 @@ function mix(quiet){
   })
 }
 function chooseCourse(){
+  $('raceWind').checked=selectedWind
+  $('raceWind').onchange=courseCards
+  courseCards()
+  show('courseMenu')
+}
+function courseCards(){
+  const windy=$('raceWind').checked
   const list=$('routes')
   list.replaceChildren()
   for(const course of courses){
     const {name,description,km,gates,color}=course
     const button=document.createElement('button')
-    const record=new Race(p.kind,course)
+    const record=new Race(p.kind,course,windy)
     const points=gates.map((g,i)=>[6+i*228/(gates.length-1),33+g.x*.145])
     button.style.setProperty('--accent',color)
-    button.innerHTML='<strong>'+name+'</strong><small>'+description+'</small>'+
+    button.innerHTML='<strong>'+name+'</strong><small>'+description+' · '+record.windName+'</small>'+
       '<svg aria-hidden="true" viewBox="0 0 240 66"><polyline fill="none" stroke="currentColor" stroke-width="2" points="'+points.join(' ')+'"/>'+
       points.map(([x,y],i)=>'<circle cx="'+x+'" cy="'+y+'" r="'+(i&&i<points.length-1?2.6:5)+'" fill="currentColor"/>').join('')+
       '</svg><span>'+km+' km　·　CP '+(gates.length-2)+'</span><small>BEST　'+(record.unavailable?'저장 불가':clock(record.best))+'</small>'+
       '<small class="teal">'+(record.ghost.replay?'GHOST　'+clock(record.ghost.duration):'첫 완주 후 고스트 생성')+'</small>'
-    button.onclick=()=>{selectedCourse=course;$('courseMenu').close();reset(5)}
+    button.onclick=()=>{selectedCourse=course;selectedWind=windy;$('courseMenu').close();reset(5)}
     list.append(button)
   }
   $('racePlane').textContent=FLEET[p.kind][0]+' · 코스를 선택하면 새 레이스가 시작됩니다.'
-  show('courseMenu')
 }
 function reset(mode=0,kind=p?.kind||0){
   if(alarm)alarm.gain.setTargetAtTime(0,audio.currentTime,.01)
-  p=new Flight(mode,kind,selectedCourse);paused=false;view=0;acc=0;look=[0,0];synced=false;keys.clear()
+  p=new Flight(mode,kind,selectedCourse,selectedWind);paused=false;view=0;acc=0;look=[0,0];synced=false;keys.clear()
   if(p.race)p.race.ghost.enabled=$('ghostToggle').checked
   document.querySelectorAll('[data-mode]').forEach(b=>b.classList.toggle('on',+b.dataset.mode===mode))
   $('choose').textContent=FLEET[kind][0]+' ▾'
@@ -217,10 +223,14 @@ function poll(){
   if(!paused&&!p.done&&synced)p.throttle=clamp(a[3])
   return [dead(a[0]),dead(a[1]),dead(a[2]),btn(0),Number(btn(3))-Number(btn(4))]
 }
+function windLabel({cross,along,lift}){
+  const speed=(v,pos,neg)=>(Math.abs(v)<.05?'·':v>0?pos:neg)+Math.abs(v).toFixed(1)
+  return '바람　'+speed(cross,'→','←')+'　'+speed(along,'순풍 ','역풍 ')+'　'+speed(lift,'↑','↓')+' m/s'
+}
 function hud(){
   const num=n=>Math.round(n)
   const pad=stick&&!keyboard?(layout?'HOTAS'+(synced?'':' · 출력 맞춤'):'HOTAS · 조작법에서 설정'):'키보드'
-  $('readout').innerHTML='<b class="teal">'+pad+'　'+fps+' FPS</b><br>HDG '+String((num(p.h)%360+360)%360).padStart(3,'0')+'°　'+p.g.toFixed(1)+' G<br>기어 '+(p.gear>.999?'내림':p.gear<.001?'접힘':'작동 중')+'　플랩 '+num(p.flap)+'°<br>바람 '+['없음','약풍','강풍'][p.weather]+'　'+(p.acro?'ACRO':'NORMAL')
+  $('readout').innerHTML='<b class="teal">'+pad+'　'+fps+' FPS</b><br>HDG '+String((num(p.h)%360+360)%360).padStart(3,'0')+'°　'+p.g.toFixed(1)+' G<br>기어 '+(p.gear>.999?'내림':p.gear<.001?'접힘':'작동 중')+'　플랩 '+num(p.flap)+'°<br>바람 '+(p.race?p.race.windName:['없음','약풍','강풍'][p.weather])+'　'+(p.acro?'ACRO':'NORMAL')
   $('keyboard').textContent=keyboard?'HOTAS 사용':'키보드 전용'
   $('device').textContent=stick?stick.id+' · '+(layout?'설정됨':'축 설정 필요'):'PC 모드로 HOTAS 연결 후 버튼을 누르세요.'
   $('axes').textContent=stick&&$('setup').open?Array.from(stick.axes,v=>v.toFixed(2)).join('  '):''
@@ -270,6 +280,7 @@ function hud(){
     const steer=Math.abs(dx)<8?'':(dx>0?'▶':'◀')+num(Math.abs(dx))+' m '
     const height=Math.abs(dz)<6?'':(dz>0?'↑':'↓')+num(Math.abs(dz))+' m'
     $('goal').innerHTML='<span class="teal">'+gate.label+'</span>　'+num(gate.y-p.y)+' m　'+steer+height+
+      (p.airflow?'<small class="wind">'+windLabel(p.airflow)+'</small>':'')+
       '<small>'+race.summary()+'</small><small class="teal">'+race.ghostStatus(p.y)+'</small>'
   }else if(p.volley&&!p.done){
     const {wave,live,next,evaded,pattern}=p.volley
@@ -285,7 +296,7 @@ function hud(){
   $('end').hidden=!p.done&&!paused
   if(!$('end').hidden){
     $('end').querySelector('h2').textContent=p.done||'일시정지'
-    $('end').querySelector('p').textContent=p.race?p.race.course.name+' · '+FLEET[p.kind][0]+'　'+p.race.summary():modes[p.mode]+'　'+num(p.score)+' 점　'+p.t.toFixed(1)+' s'+(p.volley?' · 회피 '+p.volley.evaded+'회':'')
+    $('end').querySelector('p').textContent=p.race?p.race.course.name+' · '+p.race.windName+' · '+FLEET[p.kind][0]+'　'+p.race.summary():modes[p.mode]+'　'+num(p.score)+' 점　'+p.t.toFixed(1)+' s'+(p.volley?' · 회피 '+p.volley.evaded+'회':'')
     if(p.race?.finished){
       const ghost=p.race.ghost
       if(ghost.failed||ghost.saved)$('end').querySelector('p').textContent+=ghost.failed?' · 고스트 저장 불가':' · 고스트 저장 완료'

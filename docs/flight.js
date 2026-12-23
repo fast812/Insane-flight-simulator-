@@ -1,4 +1,4 @@
-import {Race} from './race.js?v=19'
+import {Race,raceWind} from './race.js?v=21'
 import {canyon,cliffX,stride} from './canyon.js'
 import {Volley} from './volley.js?v=15'
 import {BLOCKS,MOTION,ROWS,FLEET} from './data.js'
@@ -16,9 +16,9 @@ export const ceiling=150, grace=2
 export const focusDelay=10, focusDuration=2, focusRate=.35
 export const boostMax=100, boostDuration=3
 export class Flight{
-  constructor(mode=0,kind=0,course){
+  constructor(mode=0,kind=0,course,windy=true){
     this.endless=mode===3||mode===4
-    this.race=mode===5?new Race(kind,course):null
+    this.race=mode===5?new Race(kind,course,windy):null
     this.volley=mode===4?new Volley():null
     this.mode=mode;this.kind=kind;this.stats=FLEET[kind]
     this.body=hull(kind,this.stats[4])
@@ -31,6 +31,7 @@ export class Flight{
     this.throttle=mode?.415:0;this.rpm=720+1980*this.throttle
     this.r=this.e=this.rudder=0;this.g=1;this.black=0
     this.weather=this.race?0:mode?2:1;this.wind=0;this.acro=false
+    this.airflow=this.race?.windy?raceWind(this.race.course,this.y):null
     this.q=new Quaternion();this.rot=new Euler(0,0,0,'YXZ');this.f=new Vector3()
     this.time=mode===1?100:mode===2?102:Infinity
     this.total=[0,BLOCKS.length,ROWS.length,Infinity,Infinity][mode]
@@ -130,6 +131,12 @@ export class Flight{
     this.throttle=clamp(t);this.rpm+=(720+1980*this.throttle-this.rpm)*(1-exp(-2.8*dt))
     this.gear+=clamp(this.targetGear-this.gear,-dt/3,dt/3)
     this.flap+=clamp(this.targetFlap-this.flap,-10*dt,10*dt)
+    if(this.race?.windy){
+      this.airflow=raceWind(this.race.course,this.y)
+      this.wind=this.airflow.cross
+      vert=this.airflow.lift
+      gust=this.airflow.gust
+    }
     let f=1-exp(-6*dt)
     this.r+=(r-this.r)*f;this.e+=(e-this.e)*f;this.rudder+=(y-this.rudder)*f
     this.black=clamp(this.black+dt*(abs(this.g)>6?.65:-.85),0,.82)
@@ -169,6 +176,8 @@ export class Flight{
       if((this.endless||this.race)&&air)this.h+=dt*max(0,v-48)*.20*sin(this.bank*rad)
       this.x+=(v*sin(this.h*rad)+this.wind*clamp(this.z/8))*dt;this.y+=v*cos(this.h*rad)*dt
     }
+    // Airspeed stays relative to the air. Tailwind changes ground progress.
+    if(this.airflow)this.y+=this.airflow.along*dt
     if(this.boost>0)this.boost=this.boost<=dt+1e-9?0:this.boost-dt
     this.z+=this.vs*dt
     if(this.z<=0){

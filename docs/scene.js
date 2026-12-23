@@ -5,7 +5,7 @@ import {canyon} from './canyon.js'
 import {maxShots} from './volley.js?v=15'
 import * as T from './three.module.min.js'
 import {exhaust,updateEffects} from './boost-fx.js?v=15'
-import {river,rad,clamp,ceiling} from './flight.js?v=20'
+import {river,rad,clamp,ceiling} from './flight.js?v=21'
 import {aircraft} from './aircraft.js'
 const {sin,cos,PI}=Math
 const scene=new T.Scene(),cam=new T.PerspectiveCamera(56,1,.08,14000)
